@@ -449,8 +449,11 @@ the context. `booth.sounds` switches them off from Setup.
 - **A Mac controller prints by AirPrint.** Gutenprint has had no macOS
   build since 2024, and macOS takes no third-party USB backend, so on
   a Mac `ops/printer.sh` finds the SELPHY on the Wi-Fi (`ippfind`) and
-  makes a driverless queue (`lpadmin -m everywhere`) on the borderless
-  postcard. Its device URI is the printer's own plain-IPP address by
+  makes a driverless queue on the borderless postcard, from the
+  description macOS's own `ipp2ppd` writes. Not `lpadmin -m everywhere`:
+  CUPS asks for everything in one request, and the SELPHY cuts that
+  answer off at about 8 KB once a tray is in, so lpadmin fails with
+  "Unable to query printer". Its device URI is the printer's own plain-IPP address by
   `.local` name, so the admin card asks the printer how it is every
   few seconds: no answer is "not answering on Wi-Fi", and its state
   reasons count with the queue's, so an empty tray shows before a

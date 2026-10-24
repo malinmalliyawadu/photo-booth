@@ -54,8 +54,26 @@ if $mac; then
     ippfind _ipp._tcp -T 5 --print-name 2>/dev/null >&2 || true
     exit 1
   fi
-  # Driverless: CUPS asks the printer what it can do and writes the queue's description from that.
-  model=everywhere
+  # Driverless: the queue's description is written from what the printer
+  # says it can do. Not by CUPS's own `-m everywhere`, which asks for all
+  # of it in one request: the SELPHY cuts that answer off at about 8 KB,
+  # mid-attribute, once a paper tray is in, and lpadmin gives up with
+  # "Unable to query printer". macOS's generator, the one System Settings
+  # uses, gets the whole description from the same printer.
+  ipp2ppd=/System/Library/Printers/Libraries/ipp2ppd
+  if [[ -x "$ipp2ppd" ]]; then
+    ppd="$(mktemp -d)/selphy.ppd"
+    "$ipp2ppd" "$uri" /dev/null >"$ppd" 2>/dev/null || true
+    if ! grep -q '^\*PageSize' "$ppd"; then
+      echo "macOS could not describe the printer at $uri: is it switched on?" >&2
+      exit 1
+    fi
+    model="the description macOS wrote"
+    driver=(-P "$ppd")
+  else
+    model=everywhere
+    driver=(-m everywhere)
+  fi
 else
   # Gutenprint's own USB backend (gutenprint53+usb://canon-cp1300/...)
   # speaks the SELPHY's protocol; CUPS's generic usb:// one does not.
@@ -74,10 +92,11 @@ else
     echo "Gutenprint has no driver for the CP1300: it needs Gutenprint 5.3 or later." >&2
     exit 1
   fi
+  driver=(-m "$model")
 fi
 
 echo "Adding $queue: $uri with $model"
-lpadmin -p "$queue" -E -v "$uri" -m "$model" \
+lpadmin -p "$queue" -E -v "$uri" "${driver[@]}" \
   -D "Canon SELPHY CP1300" -L "Photo booth" \
   -o printer-error-policy=abort-job \
   -o printer-is-shared=false
