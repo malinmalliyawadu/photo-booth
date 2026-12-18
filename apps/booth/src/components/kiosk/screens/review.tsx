@@ -18,6 +18,7 @@ import type { SessionView, ShotView, TemplateSummary } from "@booth/db";
 import { Grain, Spotlight } from "@/components/chrome";
 import { Composite, CoveredPhoto, FramedPhoto, sessionPhotos } from "@/components/composite";
 import { Choice, PropSwatch, PropTile, SWATCH, TILE } from "../choice";
+import { ConfirmTap, Spinner, StillThere } from "../guards";
 import type { Sounds } from "../sounds";
 import { words } from "./props";
 
@@ -44,6 +45,7 @@ export function ReviewScreen({
   onAccept,
   onRetake,
   onCancel,
+  onStay,
   busy,
 }: {
   session: SessionView;
@@ -61,8 +63,13 @@ export function ReviewScreen({
   onAccept: () => void;
   onRetake: () => void;
   onCancel: () => void;
+  /** A tap in the last stretch before the photos print as they are: more time. */
+  onStay: () => void;
   busy: boolean;
 }) {
+  /** Which of the three ways on the guest took, so that button shows it is working. */
+  const [tapped, setTapped] = useState<"accept" | "retake" | "cancel" | null>(null);
+  const pending = (which: typeof tapped) => busy && tapped === which;
   const [chosen, setChosen] = useState<FilterId | null>(null);
   if (chosen !== null && chosen === session.filter) setChosen(null);
   const filter = chosen ?? session.filter;
@@ -96,9 +103,19 @@ export function ReviewScreen({
           <p className="eyebrow">{asking ? `Step ${words(step.n)} of ${words(step.of)}` : "Looking good"}</p>
           <h1 className="display mt-3 text-[clamp(2.75rem,6vw,4.5rem)]">{asking ? "Choose your look" : "Here's your photo"}</h1>
         </div>
-        <button type="button" onClick={onCancel} className="tap tap-ghost tap-sm" disabled={busy}>
-          <X className="h-5 w-5" /> Start over
-        </button>
+        <ConfirmTap
+          onConfirm={() => {
+            setTapped("cancel");
+            onCancel();
+          }}
+          label="Start over"
+          confirm="Tap again to lose these photos"
+          icon={<X className="h-5 w-5" />}
+          size="sm"
+          disabled={busy}
+          pending={pending("cancel")}
+          testId="start-over"
+        />
       </header>
 
       <div className="relative my-6 grid min-h-0 flex-1 grid-cols-[1.4fr_1fr] gap-10">
@@ -183,13 +200,36 @@ export function ReviewScreen({
         </div>
       </div>
 
-      <footer className="relative flex items-center justify-end gap-4">
-        <button type="button" onClick={onRetake} className="tap tap-ghost" disabled={busy} data-testid="retake">
-          <RotateCcw className="h-7 w-7" /> Retake
-        </button>
-        <button type="button" onClick={onAccept} className="tap" disabled={busy} data-testid="accept">
-          <Printer className="h-8 w-8" strokeWidth={2.2} /> Print it
-        </button>
+      <footer className="relative flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <StillThere session={session} message={(s) => `Printing as it is in ${s}s. Tap for more time.`} onStay={onStay} />
+        </div>
+        <div className="flex shrink-0 items-center gap-4">
+          <ConfirmTap
+            onConfirm={() => {
+              setTapped("retake");
+              onRetake();
+            }}
+            label={session.shotCount > 1 ? `Retake all ${session.shotCount}` : "Retake"}
+            confirm={session.shotCount > 1 ? `Tap again to retake all ${session.shotCount}` : "Tap again to retake"}
+            icon={<RotateCcw className="h-7 w-7" />}
+            disabled={busy}
+            pending={pending("retake")}
+            testId="retake"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setTapped("accept");
+              onAccept();
+            }}
+            className="tap"
+            disabled={busy}
+            data-testid="accept"
+          >
+            {pending("accept") ? <Spinner /> : <Printer className="h-8 w-8" strokeWidth={2.2} />} Print it
+          </button>
+        </div>
       </footer>
     </div>
   );

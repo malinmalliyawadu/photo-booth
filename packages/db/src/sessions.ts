@@ -43,6 +43,7 @@ export function rowToState(row: SessionRow): SessionState {
     attempts: row.attempts,
     countdownSeconds: row.countdownSeconds,
     countdownEndsAt: row.countdownEndsAt?.toISOString() ?? null,
+    timeoutAt: row.timeoutAt?.toISOString() ?? null,
     print: row.print,
     reason: row.reason,
     filter: row.filter,
@@ -58,6 +59,7 @@ function stateToColumns(state: SessionState) {
     takenCount: state.takenCount,
     attempts: state.attempts,
     countdownEndsAt: state.countdownEndsAt ? new Date(state.countdownEndsAt) : null,
+    timeoutAt: state.timeoutAt ? new Date(state.timeoutAt) : null,
     print: state.print,
     reason: state.reason,
     filter: state.filter,
@@ -227,6 +229,14 @@ export async function chooseProp(id: string, prop: PropId): Promise<SessionRow> 
 /** The guest flipped the photos on the review screen, or flipped them back. */
 export async function chooseMirror(id: string, mirrored: boolean): Promise<SessionRow> {
   return commandSession(id, { type: "mirror_chosen", mirrored });
+}
+
+/**
+ * A guest tapped the review or the QR screen while the kiosk warned it
+ * was about to move on. Refused once it has: the kiosk ignores that.
+ */
+export async function stillHere(id: string): Promise<SessionRow> {
+  return commandSession(id, { type: "still_here" });
 }
 
 /** What is known about a shot's frame besides the file: its size, upright, and the faces in it. */

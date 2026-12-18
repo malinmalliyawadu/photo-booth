@@ -20,6 +20,7 @@ export function AttractScreen({
   recent,
   templates,
   stream,
+  notice,
   onTap,
   onCopies,
 }: {
@@ -28,6 +29,8 @@ export function AttractScreen({
   templates: TemplateSummary[];
   /** The iPad's front camera when it is live: guests see themselves and come over. */
   stream: MediaStream | null;
+  /** Said beside Begin while a new session would get no print, so a group knows before they pose. */
+  notice: string | null;
   onTap: () => void;
   onCopies?: (() => void) | undefined;
 }) {
@@ -56,10 +59,16 @@ export function AttractScreen({
 
         <div className="relative flex animate-rise items-end justify-between gap-10 px-14 pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
           <div className="min-w-0">
-            <h1 className="display-italic max-w-[11ch] text-[clamp(4.5rem,9.5vw,8.5rem)] text-ivory">{eventName}</h1>
+            <h1 className={`display-italic text-ivory [overflow-wrap:anywhere] [text-wrap:balance] ${nameSize(eventName)}`}>{eventName}</h1>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-5 pb-2">
-            <p className="eyebrow eyebrow-dim">Tap anywhere</p>
+            {notice ? (
+              <p className="flex max-w-xs items-start gap-2.5 text-right text-lg leading-snug text-amber" data-testid="prints-paused">
+                <Printer className="mt-0.5 h-5 w-5 shrink-0" /> {notice}
+              </p>
+            ) : (
+              <p className="eyebrow eyebrow-dim">Tap anywhere</p>
+            )}
             <span className="tap animate-glow">
               <Camera className="h-8 w-8" strokeWidth={2.2} />
               Begin
@@ -76,6 +85,20 @@ export function AttractScreen({
       )}
     </div>
   );
+}
+
+/**
+ * The event's name as big as it can go and still sit in its column
+ * beside Begin: a couple's first names at full size, a long name (two
+ * full names, a company's party) a step or two down, wrapping in
+ * balanced lines and breaking a single long word rather than running
+ * under the button.
+ */
+function nameSize(name: string): string {
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
+  if (name.length <= 16 && longest <= 9) return "max-w-[11ch] text-[clamp(4.5rem,9.5vw,8.5rem)]";
+  if (name.length <= 28 && longest <= 13) return "max-w-[14ch] text-[clamp(3.5rem,7vw,6.25rem)]";
+  return "max-w-[18ch] text-[clamp(2.75rem,5vw,4.5rem)]";
 }
 
 /**

@@ -4,7 +4,17 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Lock, Sparkles, Trash2, Upload, Volume2, VolumeX } from "lucide-react";
-import { FILTERS, GUEST_COPY_LIMIT_MAX, PROPS, cssFilter, propImageUrl, type CameraMode, type FilterId, type PropId } from "@booth/core";
+import {
+  FILTERS,
+  GUEST_COPY_LIMIT_MAX,
+  PROPS,
+  cssFilter,
+  propImageUrl,
+  type CameraMode,
+  type FilterId,
+  type GalleryLink,
+  type PropId,
+} from "@booth/core";
 import type { TemplateRow } from "@booth/db";
 import { Composite, samplePhotos } from "@/components/composite";
 import { patch } from "@/components/use-snapshot";
@@ -70,6 +80,9 @@ export function SetupTab() {
             onChange={(v) => setBooth({ guestCopyLimit: Number(v) }, "Copies")}
             testPrefix="copies"
           />
+        </Row>
+        <Row label="QR code" hint="set in .env">
+          <QrLink link={snapshot.qr} />
         </Row>
         <Row label="Only offer" hint="skips the picker">
           <select
@@ -290,5 +303,26 @@ function UploadForm({ onDone }: { onDone: (msg: string) => void }) {
         </div>
       )}
     </form>
+  );
+}
+
+/**
+ * Where the kiosk's QR code sends a guest. It is set in the controller's
+ * .env, not here, so this only says what the guests get: off, the QR
+ * screen shows the print alone.
+ */
+function QrLink({ link }: { link: GalleryLink }) {
+  if (link.kind === "on") {
+    return (
+      <span className="justify-self-start truncate text-sm font-semibold" data-testid="qr-link">
+        To <span className="font-mono text-ivory-soft">{link.host}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="grid justify-items-start gap-1" data-testid="qr-link">
+      <span className={`pill ${link.kind === "off" ? "pill-warn" : "pill-error"}`}>{link.kind === "off" ? "Off" : "Not a link"}</span>
+      <span className="text-xs text-ivory-faint">{link.kind === "off" ? "Guests get the print, no QR code." : link.detail}</span>
+    </span>
   );
 }

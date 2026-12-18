@@ -134,6 +134,8 @@ export const sessions = pgTable(
     attempts: integer("attempts").notNull().default(0),
     countdownSeconds: integer("countdown_seconds").notNull(),
     countdownEndsAt: timestamptz("countdown_ends_at"),
+    /** When the phase's timeout moves the session along; a guest still there pushes it back. Null in phases without one. */
+    timeoutAt: timestamptz("timeout_at"),
     print: text("print").$type<PrintStatus>(),
     reason: text("reason"),
     /**

@@ -9,6 +9,7 @@ import { CoveredPhoto, sessionPhotos } from "@/components/composite";
 import { CameraPreview } from "../camera-preview";
 import { useCountdown } from "../countdown";
 import type { FaceFinder } from "../face-finder";
+import { ConfirmTap } from "../guards";
 import type { Sounds } from "../sounds";
 import type { IpadCamera } from "../use-ipad-camera";
 import { useIpadCapture } from "../use-ipad-capture";
@@ -109,10 +110,13 @@ export function LiveScreen({
             </div>
           </div>
         )}
-        <button type="button" onClick={onCancel} className="tap tap-ghost tap-sm">
-          <X className="h-5 w-5" /> Start over
-        </button>
+        <ConfirmTap onConfirm={onCancel} label="Start over" confirm="Tap again to stop" icon={<X className="h-5 w-5" />} size="sm" testId="start-over" />
       </header>
+
+      {/* The numerals and "Hold still" are drawn for the eye; this says them for a screen reader. */}
+      <p className="sr-only" aria-live="assertive" aria-atomic data-testid="countdown-announcer">
+        {capturing ? "Hold still" : left > 0 ? String(left) : ""}
+      </p>
 
       <div className="relative z-10 flex flex-1 items-center justify-center">
         {capturing ? (

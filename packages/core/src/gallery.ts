@@ -26,6 +26,34 @@ export function sessionLink(template: string, id: string): string {
   return `${trimmed.replace(/\/+$/, "")}/${id}`;
 }
 
+/**
+ * The page the QR code sends a guest to, as `GALLERY_SESSION_URL`
+ * configures it. Off, the kiosk shows no QR at all: a code that scans to
+ * nothing is a broken promise at the best moment of the visit, and the
+ * print is the keepsake. A value that is not an http(s) URL once an ID
+ * is in it is reported, so Setup can say so, rather than encoded.
+ */
+export type GalleryLink =
+  | { kind: "off" }
+  | { kind: "invalid"; detail: string }
+  | { kind: "on"; template: string; host: string };
+
+export function galleryLink(env: Record<string, string | undefined>): GalleryLink {
+  // `|| ""`: a compose file passes an unset variable as "".
+  const template = (env.GALLERY_SESSION_URL || "").trim();
+  if (!template) return { kind: "off" };
+  let parsed: URL;
+  try {
+    parsed = new URL(sessionLink(template, "id"));
+  } catch {
+    return { kind: "invalid", detail: `GALLERY_SESSION_URL is not a URL: ${template}` };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { kind: "invalid", detail: `GALLERY_SESSION_URL must be http(s): ${template}` };
+  }
+  return { kind: "on", template, host: parsed.host };
+}
+
 export type GallerySetting =
   /** Nothing configured: sessions are not sent anywhere. */
   | { kind: "off" }

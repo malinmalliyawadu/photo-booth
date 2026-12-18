@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { resetBooth, snapshot, waitForWorker } from "./helpers";
+import { confirmTap, resetBooth, snapshot, waitForWorker } from "./helpers";
 
 /** `POSE_READING_SECONDS` in core: what a countdown with an idea on the screen gains. */
 const READING_SECONDS = 2;
@@ -68,7 +68,7 @@ test("the guests take the ideas, and pose through them one photo at a time", asy
   await expect(page.getByTestId("review")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("review").getByText("Step four of four")).toBeVisible();
   // A retake poses through the same ideas.
-  await page.getByTestId("retake").click();
+  await confirmTap(page, "retake");
   await expect(page.getByTestId("pose")).toHaveAttribute("data-pose", drawn[0]!.id);
   expect((await snapshot(request)).session?.poses).toEqual(ids(drawn));
 });

@@ -1,7 +1,18 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { KIOSK_IDLE_MS, isFindable, needsPropChoice, type CopyBooth, type FilterId, type PoseId, type PropId } from "@booth/core";
+import {
+  KIOSK_IDLE_MS,
+  copiesPaused,
+  isFindable,
+  needsPropChoice,
+  printsPaused,
+  sessionLink,
+  type CopyBooth,
+  type FilterId,
+  type PoseId,
+  type PropId,
+} from "@booth/core";
 import type { Snapshot } from "@booth/db";
 import { post, useSnapshot } from "@/components/use-snapshot";
 import {
@@ -65,7 +76,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   const backToAttract = useCallback(() => setAway(null), []);
   useIdle(away !== null && !session, KIOSK_IDLE_MS, backToAttract);
   const outcome = !session && followed ? snapshot.recent.find((s) => s.id === followed) : undefined;
-  const ended = outcome?.phase === "failed" && dismissed !== followed ? { id: followed!, reason: outcome.reason } : null;
+  const ended = outcome?.phase === "failed" && dismissed !== followed ? { photosSafe: outcome.takenCount >= outcome.shotCount } : null;
 
   const command = useCallback(async (url: string, body?: unknown) => {
     setBusy(true);
@@ -74,10 +85,10 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
       const res = await post(url, body);
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error ?? "The booth did not answer");
+        setError(data.error ?? "Couldn't reach the booth. Try again in a moment.");
       }
     } catch {
-      setError("The booth did not answer");
+      setError("Couldn't reach the booth. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -140,7 +151,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   };
   // The way in is offered once there is a print to find; the snapshot's
   // time stands in for the clock, which a render must not read.
-  const copiesOffered =
+  const anyFindable =
     booth.guestCopyLimit > 0 &&
     snapshot.recent.some((s) =>
       isFindable(
@@ -148,14 +159,28 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
         new Date(snapshot.at),
       ),
     );
+  // And not while nobody could have a copy (no paper, the printer down,
+  // the reserve reached), so a guest never picks their print only to be
+  // told no. A guest already browsing stays: their own copy can reach the
+  // reserve, and the screen must not vanish under its confirmation.
+  const copiesOffered = anyFindable && copiesPaused(copyBooth) === null;
   // Switched off, or the last print deleted, while a guest was browsing.
-  if (away === "copies" && !copiesOffered) setAway(null);
+  if (away === "copies" && !anyFindable) setAway(null);
 
   let screen: React.ReactNode;
+  // Said on the attract loop, so a group knows before they pose, not after.
+  const noPrints = printsPaused(copyBooth)
+    ? snapshot.qr.kind === "on"
+      ? "Prints are paused for a moment. Your photos still go to the gallery."
+      : "Prints are paused for a moment."
+    : null;
+  // Fire and forget: refused once the screen has moved on, which is fine.
+  const stay = useCallback((id: string) => void post(`/api/sessions/${id}/still-here`).catch(() => undefined), []);
+
   if (booth.paused && !session) {
     screen = <PausedScreen eventName={booth.eventName} />;
   } else if (ended) {
-    screen = <EndedScreen reason={ended.reason} onDismiss={dismissEnded} />;
+    screen = <EndedScreen photosSafe={ended.photosSafe} onDismiss={dismissEnded} />;
   } else if (!session || !template) {
     const trial = (away === "poses" && askPoses) || (away === "props" && askProps) ? active.find((t) => t.id === trying) : undefined;
     screen =
@@ -194,6 +219,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
           recent={snapshot.recent}
           templates={templates}
           stream={camera.stream}
+          notice={noPrints}
           onTap={tapToStart}
           onCopies={copiesOffered ? () => setAway("copies") : undefined}
         />
@@ -234,11 +260,22 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
             onAccept={() => command(url("accept"))}
             onRetake={() => command(url("retake"))}
             onCancel={() => command(url("cancel"))}
+            onStay={() => stay(session.id)}
           />
         );
         break;
       case "delivering":
-        screen = <DeliverScreen session={session} template={template} sounds={sounds} busy={busy} onDone={() => command(url("finish"))} />;
+        screen = (
+          <DeliverScreen
+            session={session}
+            template={template}
+            link={snapshot.qr.kind === "on" ? sessionLink(snapshot.qr.template, session.id) : null}
+            sounds={sounds}
+            busy={busy}
+            onDone={() => command(url("finish"))}
+            onStay={() => stay(session.id)}
+          />
+        );
         break;
       default:
         screen = <ComposingScreen />;

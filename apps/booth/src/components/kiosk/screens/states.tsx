@@ -32,7 +32,14 @@ export function ComposingScreen() {
   );
 }
 
-export function EndedScreen({ reason, onDismiss }: { reason: string | null; onDismiss: () => void }) {
+/**
+ * A session that failed, explained before the attract loop comes back.
+ * The guest is told what it means for their photos, not why the booth
+ * failed (the reason is for the attendant, on admin): every photo taken
+ * means the print is what failed and the photos are safe; fewer means
+ * the camera stopped answering and there is nothing to keep.
+ */
+export function EndedScreen({ photosSafe, onDismiss }: { photosSafe: boolean; onDismiss: () => void }) {
   useEffect(() => {
     const id = setTimeout(onDismiss, 8000);
     return () => clearTimeout(id);
@@ -48,7 +55,11 @@ export function EndedScreen({ reason, onDismiss }: { reason: string | null; onDi
       <Grain />
       <p className="eyebrow">Sorry about that</p>
       <h1 className="display-italic text-[clamp(3.5rem,9vw,7rem)]">That didn&apos;t work</h1>
-      <p className="max-w-2xl text-2xl text-ivory-soft">{reason ?? "Something went wrong with the camera."} Tap to try again.</p>
+      <p className="max-w-2xl text-2xl text-ivory-soft">
+        {photosSafe
+          ? "Your photos are safe, but the print could not be made. The attendant can print it for you."
+          : "The camera stopped answering, so the photos were not taken. Tap to start again."}
+      </p>
     </button>
   );
 }

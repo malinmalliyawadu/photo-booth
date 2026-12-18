@@ -83,7 +83,7 @@ export function CopiesScreen({
         <Message testId="copies-loading">
           {failed ? (
             <>
-              <p className="text-2xl text-ivory-soft">The booth did not answer.</p>
+              <p className="text-2xl text-ivory-soft">Couldn&apos;t reach the booth.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -181,9 +181,9 @@ function CopyScreen({
       const res = await post(`/api/sessions/${print.id}/copy`);
       const data = (await res.json().catch(() => ({}))) as { guestCopies?: number; error?: string };
       if (res.ok && typeof data.guestCopies === "number") onSent(data.guestCopies);
-      else setError(data.error ?? "The booth did not answer");
+      else setError(data.error ?? "Couldn't reach the booth. Try again in a moment.");
     } catch {
-      setError("The booth did not answer");
+      setError("Couldn't reach the booth. Try again in a moment.");
     } finally {
       setBusy(false);
     }

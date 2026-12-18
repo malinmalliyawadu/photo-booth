@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "timeout_at" timestamp with time zone;

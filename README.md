@@ -116,7 +116,8 @@ links to that site's page for the session. Three variables in `.env`
 say where (`GALLERY_SYNC_URL`, `GALLERY_SYNC_TOKEN`,
 `GALLERY_SESSION_URL`; see `.env.example`). For the wedding they point
 at the wedding-planner app's `/api/booth/photos` and `/i/booth/{id}`.
-Leave them unset and the print is the copy. The "Sync" card on `/admin`
+Leave them unset and the print is the copy: the kiosk shows no QR code,
+and Setup on `/admin` says so. The "Sync" card on `/admin`
 says whether the site is reachable, and every finished session has a
 "send again" button there.
 

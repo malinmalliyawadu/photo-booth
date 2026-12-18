@@ -22,7 +22,7 @@ export async function enqueueEffects(tx: Tx, sessionId: string, effects: Effect[
         case "capture":
           return { kind: e.kind, sessionId, payload: { shot: e.shot }, runAt: now };
         case "timeout":
-          return { kind: e.kind, sessionId, payload: { phase: e.phase, shot: e.shot }, runAt: e.at };
+          return { kind: e.kind, sessionId, payload: { phase: e.phase, shot: e.shot, at: e.at.toISOString() }, runAt: e.at };
         case "compose":
           return { kind: e.kind, sessionId, payload: {}, runAt: now };
         case "sync":

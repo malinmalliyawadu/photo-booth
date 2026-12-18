@@ -265,6 +265,27 @@
     font-size: 1.2rem;
     gap: 0.6rem;
   }
+  /* A button that throws photos away, after its first tap: claret, asking again, its patience draining along the foot. */
+  .tap-armed {
+    position: relative;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-claret-tint) 88%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--color-claret);
+  }
+  .tap-armed::after {
+    content: "";
+    position: absolute;
+    inset: auto 18% 0.55rem;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-claret);
+    transform-origin: center;
+    animation: disarm var(--arm-ms, 3s) linear both;
+  }
+  @keyframes disarm {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
 
   /* Film-frame corner brackets, on the viewfinder and the invitation frame. */
   .corner {

@@ -69,10 +69,11 @@ finished session there and the QR links there; see **The gallery**.
 countdown ─(countdown_elapsed)─▶ capturing ─(shot_taken)─▶ countdown (next shot)
                                      │                 └─▶ review (last shot)
                                      └─(shot_failed)─▶ countdown (retry, 3 attempts) | failed
-review ─(filter_chosen | prop_chosen | mirror_chosen)─▶ review
+review ─(filter_chosen | prop_chosen | mirror_chosen | still_here)─▶ review
        ├─(retake)─▶ countdown (shot 1)
        └─(accepted | timed_out)─▶ composing ─(composed)─▶ delivering ─(finished | timed_out)─▶ done
                                             └─(compose_failed | timed_out)─▶ failed
+delivering ─(still_here)─▶ delivering
 any active phase ─(cancelled)─▶ abandoned
 ```
 
@@ -94,7 +95,12 @@ the phase and shot it guards). Timing events that arrive late are ignored
 as stale; commands in the wrong phase are refused. A guest who walks away
 from the review still gets a print and a QR after 60 s; a QR screen
 nobody dismissed returns to the attract loop after 90 s. The constants are
-`TIMEOUTS_MS`.
+`TIMEOUTS_MS`. Neither is a surprise: for the last `TIMEOUT_WARNING_MS`
+(15 s) the kiosk says what is about to happen (`timeoutWarning`), and a
+tap then is `still_here`, which gives the phase its full time again. The
+deadline is on the session (`timeoutAt`), and the timeout job carries the
+one it was armed for, so a job for a deadline that was pushed back is
+stale.
 
 There is no "idle" or "pick layout" state in the database: with no active
 session the kiosk shows the attract loop and the picker locally, and
@@ -266,7 +272,11 @@ link to put in the QR. Three variables, all optional:
   same header is the reachability check the heartbeat makes once a
   minute, which is the `sync` card on admin.
 - `GALLERY_SESSION_URL` (the app): the QR link, with `{id}` where the
-  session ID goes (or a prefix it is appended to).
+  session ID goes (or a prefix it is appended to). `galleryLink` reads it
+  into the snapshot (`qr`); unset or not an http(s) URL, the kiosk shows
+  no QR at all, only the print, because a code that scans to nothing is a
+  broken promise, and Setup says so. The kiosk draws the QR in the page
+  from the link (`kiosk/qr-code.tsx`), so the tag never waits on an image.
 
 `gallerySetting(env)` reads them and reports half a configuration
 instead of guessing; `planSync` decides whether a session is uploaded,
@@ -471,6 +481,16 @@ the context. `booth.sounds` switches them off from Setup.
   after it are skipped with "needs a refill" rather than each failing.
 - **Reprint** is a plain `print` job with `reprint: true`; it does not
   touch the session's phase.
+- **Throwing photos away takes two taps.** Start over (while posing and
+  on the review) and Retake (which redoes every photo, and says how many)
+  are `ConfirmTap`s (`kiosk/guards.tsx`): the first tap turns the button
+  claret and asks again, and lets go after 3 s, so a stray finger or the
+  back of a hand holding a drink costs nothing. While prints are paused
+  (`printsPaused`: the printer down, no paper or ink) the attract screen
+  says so beside Begin, so a group learns it before they pose. A failed
+  session tells the guest what it means for their photos (every photo
+  taken: the photos are safe, the print failed), never the reason, which
+  is the attendant's, on admin.
 - **Guests print copies at the kiosk.** "Print a copy" on the attract
   screen opens the evening's prints (`GET /api/kiosk/prints`), newest
   first; the guest finds theirs and asks for another
@@ -483,7 +503,10 @@ the context. `booth.sounds` switches them off from Setup.
   `GUEST_COPY_RESERVE` for new guests' guestbook prints. Only finished,
   composed, undeleted sessions from the last 24 hours are offered, so a
   database not cleared between parties shows nobody last week's guests.
-  The attendant's Reprint ignores all of it. The picker and the prints
+  The attendant's Reprint ignores all of it. While no copy could be had
+  by anyone (`copiesPaused`: off, the printer down, no paper or ink, the
+  reserve reached) the attract screen does not offer the way in at all;
+  a guest already browsing stays, told why on their print. The picker and the prints
   go back to the attract loop after `KIOSK_IDLE_MS` untouched. **Send again** (`/api/admin/sessions/{id}/sync`)
   is a plain `sync` job the same way.
 - **Filters are a look on the session, not on the files.** The guest
