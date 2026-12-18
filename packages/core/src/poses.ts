@@ -79,7 +79,7 @@ export const POSES: readonly Pose[] = [
   { id: "peace", title: "Peace signs", hint: "Up by your eyes, nineties style.", people: 1, energy: 2 },
   { id: "kiss", title: "Blow a kiss", hint: "Hand to lips, then out to the camera.", people: 1, energy: 2 },
   { id: "wink", title: "Wink", hint: "One eye, big grin.", people: 1, energy: 2 },
-  { id: "heart", title: "Make a heart", hint: "With your hands, or with a friend's.", people: 1, energy: 2 },
+  { id: "heart", title: "Make a heart", hint: "With your hands, or with a friend’s.", people: 1, energy: 2 },
   { id: "shh", title: "Shh", hint: "Finger on your lips, eyes wide.", people: 1, energy: 2 },
   { id: "cheers", title: "Cheers!", hint: "Raise whatever is in your hand.", people: 1, energy: 2 },
   { id: "model", title: "Supermodel", hint: "Pout, hand on hip, chin down.", people: 1, energy: 2 },

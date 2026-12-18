@@ -117,7 +117,7 @@ export function ReviewScreen({
   }, [revealing]);
   const one = session.shotCount === 1;
   const pick = (shot: number) => setPicked(picked === shot ? null : shot);
-  const heading = !asking ? "Here's your photo" : showing === "look" ? "Choose your look" : "Change the props";
+  const heading = !asking ? "Here’s your photo" : showing === "look" ? "Choose your look" : "Change the props";
   const print = (
     <Composite
       template={template}

@@ -70,10 +70,7 @@ export function CopiesScreen({
       <Spotlight />
       <Grain />
       <header className="relative flex items-end justify-between px-12">
-        <div className="animate-rise">
-          <p className="eyebrow">Another copy</p>
-          <h1 className="display mt-3 text-[clamp(2.75rem,6vw,4.5rem)]">Find your print</h1>
-        </div>
+        <h1 className="display animate-rise text-[clamp(2.75rem,6vw,4.5rem)]">Find your print</h1>
         <button type="button" onClick={onClose} className="tap tap-ghost tap-sm">
           <ArrowLeft className="h-6 w-6" /> Back
         </button>
@@ -83,7 +80,7 @@ export function CopiesScreen({
         <Message testId="copies-loading">
           {failed ? (
             <>
-              <p className="text-2xl text-ivory-soft">Couldn&apos;t reach the booth.</p>
+              <p className="text-2xl text-ivory-soft">Couldn’t reach the booth.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -96,7 +93,7 @@ export function CopiesScreen({
               </button>
             </>
           ) : (
-            <p className="text-2xl text-ivory-soft">Finding tonight&apos;s prints</p>
+            <p className="text-2xl text-ivory-soft">Finding tonight’s prints</p>
           )}
         </Message>
       ) : loaded.prints.length === 0 ? (
@@ -123,7 +120,7 @@ export function CopiesScreen({
                   <div className="aspect-[5/4] w-full">
                     <Composite template={t} photos={{}} composed={p.thumbUrl} fit mat />
                   </div>
-                  <span className="mono text-base text-ivory-faint">{clockTime(p.createdAt)}</span>
+                  <span className="text-lg text-ivory-faint tabular-nums">{clockTime(p.createdAt)}</span>
                 </button>
               </li>
             );
@@ -181,9 +178,9 @@ function CopyScreen({
       const res = await post(`/api/sessions/${print.id}/copy`);
       const data = (await res.json().catch(() => ({}))) as { guestCopies?: number; error?: string };
       if (res.ok && typeof data.guestCopies === "number") onSent(data.guestCopies);
-      else setError(data.error ?? "Couldn't reach the booth. Try again in a moment.");
+      else setError(data.error ?? "Couldn’t reach the booth. Try again in a moment.");
     } catch {
-      setError("Couldn't reach the booth. Try again in a moment.");
+      setError("Couldn’t reach the booth. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -194,10 +191,7 @@ function CopyScreen({
       <Spotlight />
       <Grain />
       <header className="relative flex items-end justify-between">
-        <div className="animate-rise">
-          <p className="eyebrow">Taken at {clockTime(print.createdAt)}</p>
-          <h1 className="display mt-3 text-[clamp(2.75rem,6vw,4.5rem)]">{sent ? "On its way" : "Another copy"}</h1>
-        </div>
+        <h1 className="display animate-rise text-[clamp(2.75rem,6vw,4.5rem)]">{sent ? "On its way" : "Another copy"}</h1>
         {!sent && (
           <button type="button" onClick={onBack} className="tap tap-ghost tap-sm" disabled={busy}>
             <ArrowLeft className="h-6 w-6" /> All prints
@@ -217,12 +211,13 @@ function CopyScreen({
           <Composite template={template} photos={{}} composed={print.webUrl} fit mat />
         </div>
         <div className="flex animate-rise flex-col items-center gap-6 text-center landscape:items-start landscape:text-left" style={{ animationDelay: "120ms" }}>
+          <p className="-mb-2 text-lg text-ivory-faint tabular-nums">Taken at {clockTime(print.createdAt)}</p>
           {sent ? (
             <>
               <p className="flex items-center gap-3 text-2xl text-sage" data-testid="copy-sent">
                 <Check className="h-7 w-7" /> Printing your copy
               </p>
-              <p className="max-w-sm text-xl text-ivory-soft">Collect it from the printer&apos;s tray in about a minute.</p>
+              <p className="max-w-sm text-xl text-ivory-soft">Collect it from the printer’s tray in about a minute.</p>
             </>
           ) : refusal ? (
             <p className="max-w-sm text-2xl text-amber" role="status" data-testid="copy-refusal">
@@ -232,7 +227,7 @@ function CopyScreen({
             <>
               <p className="max-w-sm text-xl text-ivory-soft">The same print again, out of the printer in about a minute.</p>
               {booth.guestCopyLimit > 1 && (
-                <p className="mono text-base text-ivory-faint" data-testid="copies-left">
+                <p className="text-lg text-ivory-faint tabular-nums" data-testid="copies-left">
                   {left} of {booth.guestCopyLimit} copies left for this print
                 </p>
               )}

@@ -98,10 +98,10 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
       const res = await post(url, body);
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error ?? "Couldn't reach the booth. Try again in a moment.");
+        setError(data.error ?? "Couldn’t reach the booth. Try again in a moment.");
       }
     } catch {
-      setError("Couldn't reach the booth. Try again in a moment.");
+      setError("Couldn’t reach the booth. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -174,7 +174,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   const stay = useCallback((id: string) => void post(`/api/sessions/${id}/still-here`).catch(() => undefined), []);
 
   if (booth.paused && !session) {
-    screen = <PausedScreen eventName={booth.eventName} />;
+    screen = <PausedScreen />;
   } else if (ended) {
     screen = <EndedScreen photosSafe={ended.photosSafe} onDismiss={dismissEnded} />;
   } else if (!session || !template) {

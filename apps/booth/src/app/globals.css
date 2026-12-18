@@ -8,9 +8,17 @@
  * light catching brass. Hairline gold frames borrow from an invitation,
  * film-corner brackets from a viewfinder, and every print is shown on
  * an ivory mat the way it comes out of the tray. Bodoni Moda carries
- * every big word, Instrument Sans the controls, Geist Mono the IDs and
- * counts. One theme, no light mode: the admin page is read on a phone
- * in the same room.
+ * every big word, Instrument Sans the controls and the sentences, Geist
+ * Mono the attendant's data (session numbers, timestamps, the counts in
+ * a stepper). What a guest reads is words, so a time or a count on the
+ * kiosk is Instrument Sans in tabular figures, never the mono. One
+ * theme, no light mode: the admin page is read on a phone in the same
+ * room.
+ *
+ * The kiosk is read from a step back, in the dark, often over a
+ * shoulder, so its type runs a size up from admin's: a sentence on its
+ * own is text-2xl, one beside the main thing text-xl, a hint text-lg,
+ * and nothing a guest needs to read is under 1rem.
  */
 
 @theme {
@@ -151,6 +159,10 @@
     cursor: pointer;
     font: inherit;
   }
+  /* A sentence never ends on a lone word; headings balance (`.display`). */
+  p, li, label {
+    text-wrap: pretty;
+  }
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
     outline: 2px solid var(--color-gold);
     outline-offset: 3px;
@@ -182,6 +194,7 @@
     font-weight: 500;
     letter-spacing: -0.015em;
     line-height: 1;
+    text-wrap: balance;
   }
   .display-italic {
     font-family: var(--font-display);
@@ -189,14 +202,21 @@
     font-weight: 500;
     letter-spacing: -0.005em;
     line-height: 1;
+    text-wrap: balance;
   }
+  /* A label in capitals, beside or under what it names, never a kicker over a heading. */
   .eyebrow {
     font-family: var(--font-sans);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.26em;
+    letter-spacing: 0.24em;
     text-transform: uppercase;
+    font-feature-settings: "case";
     color: var(--color-gold);
+  }
+  .kiosk .eyebrow {
+    font-size: 0.875rem;
+    letter-spacing: 0.22em;
   }
   .eyebrow-dim {
     color: var(--color-ivory-faint);

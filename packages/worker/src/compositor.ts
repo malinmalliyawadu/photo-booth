@@ -59,7 +59,7 @@ export async function composeSession(id: string): Promise<Composed> {
   if (!template) throw new Error("its layout is gone");
   const overlay = resolveData(templatePaths.overlay(template.id));
   await access(overlay).catch(() => {
-    throw new Error(`the layout's overlay file is missing (${templatePaths.overlay(template.id)})`);
+    throw new Error(`the layout’s overlay file is missing (${templatePaths.overlay(template.id)})`);
   });
 
   const frames = new Map<number, Frame>();

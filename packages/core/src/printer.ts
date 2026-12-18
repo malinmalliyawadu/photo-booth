@@ -180,7 +180,7 @@ export function queueBlocked(queue: QueueReport): ReasonWords | null {
 export function printerHealth(cups: QueueReport, seen: Sighting, queueName: string): PrinterHealth {
   if (seen.presence === "absent") {
     return seen.via === "network"
-      ? { status: "error", detail: "Not answering on Wi-Fi: check that the printer is switched on and on the booth's Wi-Fi" }
+      ? { status: "error", detail: "Not answering on Wi-Fi: check that the printer is switched on and on the booth’s Wi-Fi" }
       : { status: "error", detail: "Not on USB: check the cable and that the printer is switched on" };
   }
   const queue = { ...cups, reasons: [...new Set([...cups.reasons, ...seen.reasons])] };

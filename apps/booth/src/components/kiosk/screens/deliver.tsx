@@ -49,7 +49,7 @@ export function DeliverScreen({
       <Spotlight />
       <Grain />
       <header className="relative flex items-center justify-between gap-6">
-        <h1 className="display animate-rise text-[clamp(2.75rem,6vw,4.5rem)]">That&apos;s a keeper</h1>
+        <h1 className="display animate-rise text-[clamp(2.75rem,6vw,4.5rem)]">That’s a keeper</h1>
         <FilmProgress progress={progress} />
       </header>
       {/*

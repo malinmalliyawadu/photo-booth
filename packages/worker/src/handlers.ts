@@ -187,7 +187,7 @@ const sync: Handler = async (job, services) => {
     case "fail":
       throw new Error(plan.reason);
     case "compose":
-      throw new Error("the session's photos were put together but not recorded");
+      throw new Error("the session’s photos were put together but not recorded");
     case "upload": {
       const { url } = await services.gallery.upload({
         id,

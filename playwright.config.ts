@@ -17,7 +17,7 @@ try {
  */
 const BASE_URL = process.env.BOOTH_URL ?? "https://localhost:3100";
 /** The worker's health endpoint; WORKER_PORT moves it when another stack holds 3101. */
-const WORKER_URL = process.env.WORKER_URL ?? "http://localhost:3101/health";
+const WORKER_URL = process.env.WORKER_URL ?? `http://localhost:${process.env.WORKER_PORT ?? 3101}/health`;
 
 export default defineConfig({
   testDir: "./e2e",

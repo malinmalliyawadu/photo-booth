@@ -111,8 +111,7 @@ export function LiveScreen({
           >
             <img src={poseImageUrl(pose.id)} alt="" className="h-24 w-24 shrink-0" draggable={false} />
             <div className="min-w-0">
-              <p className="eyebrow">Pose idea</p>
-              <p className="display-italic mt-2 text-[clamp(2.5rem,4.5vw,3.75rem)] leading-[1.02] text-balance text-gold-bright">{pose.title}</p>
+              <p className="display-italic text-[clamp(2.5rem,4.5vw,3.75rem)] leading-[1.02] text-balance text-gold-bright">{pose.title}</p>
               <p className="mt-2 text-xl text-ivory-soft">{pose.hint}</p>
             </div>
           </div>

@@ -146,7 +146,7 @@ function ComponentCard({
         <span className={`pill pill-${tone}`}>{tone}</span>
       </div>
       <p className="mt-1.5 line-clamp-2 text-xs leading-snug text-ivory-soft">{stale ? `Not heard from ${reporter}` : (value?.detail ?? "Not started")}</p>
-      {value && <p className="mono mt-1 text-[11px] text-ivory-faint">{timeAgo(value.seenAt, new Date(now).getTime())}</p>}
+      {value && <p className="mono mt-1 text-xs text-ivory-faint">{timeAgo(value.seenAt, new Date(now).getTime())}</p>}
     </div>
   );
 }
