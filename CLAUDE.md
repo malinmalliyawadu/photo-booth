@@ -41,7 +41,8 @@ finished session there and the QR links there; see **The gallery**.
 - `docker compose up -d` - local Postgres on **5436**
 - `cp .env.example .env` then set `ADMIN_PASSWORD`
 - `pnpm db:migrate`, `pnpm db:seed` - the seed is idempotent and the worker runs it on start
-- `pnpm assets` - regenerates the placeholder templates and sample photos (sharp)
+- `pnpm assets` - regenerates the placeholder templates and the sample photos (sharp); `tsx scripts/sample-photos.ts` redraws the photos alone, a party's lights out of focus, which the picker and admin previews put in the slots
+- `pnpm templates:wedding` - redraws the wedding's four layouts (needs the wedding planner's checkout for the roses)
 - `pnpm --filter @booth/booth mediapipe` - copies MediaPipe's wasm runtime into `apps/booth/public/mediapipe/wasm` (gitignored); `dev` and `build` run it first
 - `pnpm icons` - rasterises `apps/booth/src/app/icon.svg` into the home-screen PNGs; commit them
 - `pnpm build`, then `pnpm start` - the booth for real: the built app and the worker on 127.0.0.1, which `tailscale serve` puts on the tailnet over HTTPS (`ops/tailscale.sh`, once per controller)
@@ -317,7 +318,19 @@ maps slots to shots (`{"shots":[1,1,2,2,3,3]}` is the double strip) and
 may list text fields, which nothing draws yet: ingesting one adds a
 warning, so the words belong in the design.
 
-The PNGs in `templates/` are placeholders from `scripts/make-sample-assets.ts`,
+`templates/` holds two sets. `05` to `08` are the wedding's, drawn by
+`scripts/make-wedding-templates.ts` (`pnpm templates:wedding`) as the
+invitation's stationery: its colours, Marcellus and EB Garamond italic
+(OFL, in `scripts/fonts`, set as glyph outlines so no font is installed
+for librsvg), its sprig, the duogram's rings and the wax seal ported
+from the wedding planner's components, and its watercolour roses, read
+from the planner's checkout rather than copied (licensed stock). A rose
+may lie over a photo's corner: the template PNG carries the petals with
+their own alpha inside the slot, lifted off the cluster's wash (which
+is not cut out on purpose) by a closed, hole-filled ink mask, and the
+script runs the booth's own `detectSlots` on what it drew and refuses
+a layout whose slots come back different or with a warning. The PNGs
+`01` to `04` are placeholders from `scripts/make-sample-assets.ts`,
 which centres each caption in the band under the photos by measuring the
 rendered text, and refuses to write a layout whose caption would come
 within `CAPTION_CLEARANCE` of a slot or the frame. **A changed PNG reaches

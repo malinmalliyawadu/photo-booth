@@ -65,14 +65,24 @@ two slots share a shot:
 { "shots": [1, 1, 2, 2, 3, 3] }
 ```
 
-The four layouts in `templates/` are placeholders, drawn by
-`pnpm assets` and loaded by the seed the first time it sees each file.
+`templates/` holds two sets, and the seed loads each file the first
+time it sees it. `01` to `04` are generic placeholders, drawn by
+`pnpm assets`, for a party with no artwork of its own. `05` to `08` are
+the wedding's: Rose garden (one photo), Engraved (four), Bouquet
+(three) and Two strips (a double strip), set as the invitation is, in
+Marcellus and EB Garamond italic with its watercolour roses, brass
+sprig and wax seal. `pnpm templates:wedding` draws them; the roses are
+licensed artwork read from the wedding planner's checkout
+(`WEDDING_PLANNER_DIR`, `~/Projects/wedding-planner` by default), so
+only the finished PNGs are kept here. Switch off whichever set the
+evening is not using in Setup.
 The seed never loads a file twice, so when a placeholder changes, a
 database that already has it keeps the old artwork until you replace
 it on `/admin`: delete the layout, then upload the new PNG from
 `templates/` under the same name (with `04-double-strip.json` as the
-sidecar for the double strip). Uploads join the end of the list, so
-replace all four in file order to keep the picker's order. A layout
+sidecar for the double strip, `08-two-strips.json` for the wedding's).
+Uploads join the end of the list, so replace a set in file order to
+keep the picker's order. A layout
 that sessions were taken with is retired rather than removed, so those
 sessions still show the artwork they were taken with.
 
