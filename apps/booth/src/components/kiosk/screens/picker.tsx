@@ -1,23 +1,22 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { TemplateSummary } from "@booth/db";
 import { Grain, Spotlight } from "@/components/chrome";
 import { Composite, samplePhotos } from "@/components/composite";
-import { words } from "./props";
+import { FilmProgress, type Progress } from "../progress";
 
-/** Step one: the layouts on offer, each shown as the print it makes. */
+/** The layouts on offer, each shown as the print it makes. */
 export function PickerScreen({
   templates,
-  step,
+  progress,
   busy,
   error,
   onPick,
   onBack,
 }: {
   templates: TemplateSummary[];
-  /** Which step this is, and of how many, for the eyebrow. */
-  step: { n: number; of: number };
+  progress: Progress;
   busy: boolean;
   error: string | null;
   onPick: (id: string) => void;
@@ -31,16 +30,14 @@ export function PickerScreen({
     <div className="relative flex h-dvh flex-col overflow-hidden px-12 pt-safe-9 pb-safe-8" data-testid="picker">
       <Spotlight />
       <Grain />
-      <header className="relative flex items-end justify-between">
-        <div className="animate-rise">
-          <p className="eyebrow">
-            Step {words(step.n)} of {words(step.of)}
-          </p>
-          <h1 className="display mt-3 text-[clamp(2.75rem,6vw,4.5rem)]">Choose your layout</h1>
+      <header className="relative flex items-center justify-between gap-6">
+        <h1 className="display animate-rise text-[clamp(2.75rem,6vw,4.5rem)]">Choose your layout</h1>
+        <div className="flex shrink-0 items-center gap-6">
+          <FilmProgress progress={progress} />
+          <button type="button" onClick={onBack} className="tap tap-ghost tap-sm" disabled={busy}>
+            <ArrowLeft className="h-6 w-6" /> Back
+          </button>
         </div>
-        <button type="button" onClick={onBack} className="tap tap-ghost tap-sm" disabled={busy}>
-          <X className="h-6 w-6" /> Back
-        </button>
       </header>
       {error && (
         <p className="relative mt-5 rounded-2xl bg-claret-tint px-6 py-4 text-xl text-claret" role="alert">
@@ -69,7 +66,7 @@ export function PickerScreen({
               </span>
             </div>
             <div className="min-h-0 flex-1 pb-1">
-              <Composite template={t} photos={samplePhotos(t.shotCount, i)} fit mat />
+              <Composite template={t} photos={samplePhotos(t.shotCount, 0)} fit mat />
             </div>
           </button>
         ))}

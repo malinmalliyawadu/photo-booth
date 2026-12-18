@@ -16,10 +16,13 @@ export function SessionsTab() {
   const count = recent.length + (session ? 1 : 0);
   return (
     <Section title="Sessions" eyebrow={count ? `Last ${count}` : undefined}>
-      {session && <SessionRow s={session} templates={templates} onAction={run} live />}
-      {recent.map((s) => (
-        <SessionRow key={s.id} s={s} templates={templates} onAction={run} />
-      ))}
+      {/* One column on a phone; two side by side where there is room, so the evening fits on fewer screens. */}
+      <div className="xl:grid xl:grid-cols-2 xl:gap-x-8">
+        {session && <SessionRow s={session} templates={templates} onAction={run} live />}
+        {recent.map((s) => (
+          <SessionRow key={s.id} s={s} templates={templates} onAction={run} />
+        ))}
+      </div>
       {count === 0 && <p className="text-sm text-ivory-soft">Nothing yet. The first guest&apos;s print lands here.</p>}
     </Section>
   );
@@ -41,7 +44,7 @@ function SessionRow({
   const tone = s.phase === "done" ? "ok" : s.phase === "failed" ? "error" : s.phase === "abandoned" ? "off" : "gold";
   return (
     <div
-      className={`flex gap-3 border-t border-velvet-edge py-3 first:border-t-0 ${live ? "-mx-2 rounded-xl bg-gold-tint/50 px-2 ring-1 ring-gold/30" : ""}`}
+      className={`flex gap-3 border-t border-velvet-edge py-3 first:border-t-0 xl:nth-2:border-t-0 ${live ? "-mx-2 rounded-xl bg-gold-tint/50 px-2 ring-1 ring-gold/30" : ""}`}
       data-testid={`session-${s.id}`}
     >
       {template && s.shots.length > 0 ? (

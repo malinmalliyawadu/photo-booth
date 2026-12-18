@@ -9,6 +9,7 @@ import { CoveredPhoto, sessionPhotos } from "@/components/composite";
 import { CameraPreview } from "../camera-preview";
 import { useCountdown } from "../countdown";
 import type { FaceFinder } from "../face-finder";
+import { ConfirmTap } from "../guards";
 import type { Sounds } from "../sounds";
 import type { IpadCamera } from "../use-ipad-camera";
 import { useIpadCapture } from "../use-ipad-capture";
@@ -92,27 +93,39 @@ export function LiveScreen({
         session.phase === "capturing" && <div key={`flash-${session.shot}`} className="pointer-events-none absolute inset-0 z-20 animate-flash bg-ivory" />
       )}
 
-      <header className="relative z-10 flex items-start justify-between px-12 pt-safe-8">
-        <div className="animate-fade">
-          <p className="eyebrow">{template.name}</p>
-          <p className="display mt-2 text-4xl" data-testid="shot-label">
-            Photo {session.shot} of {session.shotCount}
-          </p>
-        </div>
+      {/*
+        The count on the left, Start over on the right, the pose idea
+        between them on its own backing; in portrait there is no room
+        between, so the idea takes a row of its own under them.
+      */}
+      <header className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-5 px-16 pt-safe-8 landscape:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <p className="display animate-fade text-4xl whitespace-nowrap" data-testid="shot-label">
+          {session.redo ? `Photo ${session.shot} again` : `Photo ${session.shot} of ${session.shotCount}`}
+        </p>
         {pose && (
-          <div key={session.shot} className="flex max-w-3xl animate-rise items-center gap-5 px-6 [text-shadow:0_4px_30px_rgba(0,0,0,0.7)]" data-testid="pose" data-pose={pose.id}>
-            <img src={poseImageUrl(pose.id)} alt="" className="h-32 w-32 shrink-0 drop-shadow-[0_6px_24px_rgba(0,0,0,0.7)]" draggable={false} />
-            <div>
+          <div
+            key={session.shot}
+            className="col-span-2 row-start-2 flex animate-rise items-center gap-5 justify-self-center rounded-2xl bg-velvet/65 py-4 pr-7 pl-4 ring-1 ring-ivory/10 backdrop-blur-md landscape:col-span-1 landscape:col-start-2 landscape:row-start-1 landscape:max-w-[44rem]"
+            data-testid="pose"
+            data-pose={pose.id}
+          >
+            <img src={poseImageUrl(pose.id)} alt="" className="h-24 w-24 shrink-0" draggable={false} />
+            <div className="min-w-0">
               <p className="eyebrow">Pose idea</p>
-              <p className="display-italic mt-2 text-[clamp(2.75rem,5.5vw,4.5rem)] leading-none text-gold-bright">{pose.title}</p>
-              <p className="mt-3 text-2xl text-ivory-soft">{pose.hint}</p>
+              <p className="display-italic mt-2 text-[clamp(2.5rem,4.5vw,3.75rem)] leading-[1.02] text-balance text-gold-bright">{pose.title}</p>
+              <p className="mt-2 text-xl text-ivory-soft">{pose.hint}</p>
             </div>
           </div>
         )}
-        <button type="button" onClick={onCancel} className="tap tap-ghost tap-sm">
-          <X className="h-5 w-5" /> Start over
-        </button>
+        <div className="col-start-2 row-start-1 justify-self-end landscape:col-start-3">
+          <ConfirmTap onConfirm={onCancel} label="Start over" confirm="Tap again to stop" icon={<X className="h-5 w-5" />} size="sm" testId="start-over" />
+        </div>
       </header>
+
+      {/* The numerals and "Hold still" are drawn for the eye; this says them for a screen reader. */}
+      <p className="sr-only" aria-live="assertive" aria-atomic data-testid="countdown-announcer">
+        {capturing ? "Hold still" : left > 0 ? String(left) : ""}
+      </p>
 
       <div className="relative z-10 flex flex-1 items-center justify-center">
         {capturing ? (
@@ -136,10 +149,11 @@ export function LiveScreen({
         ) : null}
       </div>
 
-      <footer className="relative z-10 flex items-end justify-between gap-6 px-12 pb-safe-8">
+      <footer className="relative z-10 flex items-end justify-between gap-6 px-16 pb-safe-8">
         <div className="flex items-end gap-4">
           {Array.from({ length: session.shotCount }, (_, i) => i + 1).map((n) =>
-            photos[n] ? (
+            // The photo being redone shows as the one to take, not the old frame.
+            photos[n] && !(session.redo && n === session.shot) ? (
               <div
                 key={n}
                 className={`mat mat-thin h-24 w-32 p-1 ${freshShot?.shot === n ? "animate-rise" : ""}`}

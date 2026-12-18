@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Check, Printer, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, Printer, RotateCcw } from "lucide-react";
 import { copiesLeft, copyRefusal, type CopyBooth, type CopySession } from "@booth/core";
 import type { PrintView, TemplateSummary } from "@booth/db";
 import { Grain, Spotlight } from "@/components/chrome";
-import { Composite } from "@/components/composite";
+import { Composite, printRatio } from "@/components/composite";
 import { post } from "@/components/use-snapshot";
 import { clockTime } from "@/lib/format";
 
@@ -75,7 +75,7 @@ export function CopiesScreen({
           <h1 className="display mt-3 text-[clamp(2.75rem,6vw,4.5rem)]">Find your print</h1>
         </div>
         <button type="button" onClick={onClose} className="tap tap-ghost tap-sm">
-          <X className="h-6 w-6" /> Back
+          <ArrowLeft className="h-6 w-6" /> Back
         </button>
       </header>
 
@@ -83,7 +83,7 @@ export function CopiesScreen({
         <Message testId="copies-loading">
           {failed ? (
             <>
-              <p className="text-2xl text-ivory-soft">The booth did not answer.</p>
+              <p className="text-2xl text-ivory-soft">Couldn&apos;t reach the booth.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -181,9 +181,9 @@ function CopyScreen({
       const res = await post(`/api/sessions/${print.id}/copy`);
       const data = (await res.json().catch(() => ({}))) as { guestCopies?: number; error?: string };
       if (res.ok && typeof data.guestCopies === "number") onSent(data.guestCopies);
-      else setError(data.error ?? "The booth did not answer");
+      else setError(data.error ?? "Couldn't reach the booth. Try again in a moment.");
     } catch {
-      setError("The booth did not answer");
+      setError("Couldn't reach the booth. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -205,11 +205,18 @@ function CopyScreen({
         )}
       </header>
 
-      <div className="relative my-6 grid min-h-0 flex-1 grid-cols-[1.4fr_1fr] items-center gap-10">
-        <div className="h-full min-h-0 animate-rise">
+      {/*
+        The print beside what it costs to have another; in portrait, over
+        it, the two kept together in the middle however tall the screen.
+      */}
+      <div className="relative my-6 flex min-h-0 flex-1 flex-col items-center justify-center gap-8 landscape:grid landscape:grid-cols-[1.4fr_1fr] landscape:gap-10">
+        <div
+          className="aspect-(--print) min-h-0 w-full shrink animate-rise landscape:aspect-auto landscape:h-full"
+          style={{ "--print": `${printRatio(template, true)}` } as React.CSSProperties}
+        >
           <Composite template={template} photos={{}} composed={print.webUrl} fit mat />
         </div>
-        <div className="flex animate-rise flex-col items-start gap-6" style={{ animationDelay: "120ms" }}>
+        <div className="flex animate-rise flex-col items-center gap-6 text-center landscape:items-start landscape:text-left" style={{ animationDelay: "120ms" }}>
           {sent ? (
             <>
               <p className="flex items-center gap-3 text-2xl text-sage" data-testid="copy-sent">

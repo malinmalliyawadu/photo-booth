@@ -1,11 +1,13 @@
 import { and, desc, inArray, isNull } from "drizzle-orm";
 import {
+  galleryLink,
   offeredFilters,
   offeredProps,
   parseFaces,
   type CameraMode,
   type Face,
   type FilterId,
+  type GalleryLink,
   type Phase,
   type PoseId,
   type PrintStatus,
@@ -55,6 +57,12 @@ export interface Snapshot {
   session: SessionView | null;
   recent: SessionView[];
   queue: { pendingSync: number; pendingPrints: number; failed: number };
+  /**
+   * Where the QR code sends a guest (`GALLERY_SESSION_URL`, read by the
+   * process that builds the snapshot). Off or invalid, the kiosk shows
+   * no QR, and Setup says why.
+   */
+  qr: GalleryLink;
 }
 
 export interface TemplateSummary {
@@ -92,6 +100,10 @@ export interface SessionView {
   takenCount: number;
   countdownSeconds: number;
   countdownEndsAt: string | null;
+  /** When the phase's timeout moves the session along, or null; the kiosk warns before it. */
+  timeoutAt: string | null;
+  /** Counting down to redo `shot` alone, from the review. */
+  redo: boolean;
   print: PrintStatus | null;
   reason: string | null;
   printCount: number;
@@ -197,6 +209,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     session: active ? view(active) : null,
     recent: recentRows.filter((r) => r.id !== active?.id).map(view),
     queue,
+    qr: galleryLink(process.env),
   };
 }
 
@@ -215,6 +228,8 @@ function toView(row: SessionRow, shotRows: ShotRow[]): SessionView {
     takenCount: row.takenCount,
     countdownSeconds: row.countdownSeconds,
     countdownEndsAt: row.countdownEndsAt?.toISOString() ?? null,
+    timeoutAt: row.timeoutAt?.toISOString() ?? null,
+    redo: row.redo,
     print: row.print,
     reason: row.reason,
     printCount: row.printCount,

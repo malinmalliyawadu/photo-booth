@@ -81,6 +81,16 @@ export function copyRefusal(booth: CopyBooth, session: CopySession, now: Date): 
   if (copiesLeft(booth.guestCopyLimit, session) === 0) {
     return booth.guestCopyLimit === 1 ? "This print has had its copy" : `This print has had its ${booth.guestCopyLimit} copies`;
   }
+  return copiesPaused(booth);
+}
+
+/**
+ * Why no guest can have a copy right now, whichever print they pick, or
+ * null. The kiosk does not offer "Print a copy" at all while this has an
+ * answer, so a guest never picks their print only to be told no.
+ */
+export function copiesPaused(booth: CopyBooth): string | null {
+  if (booth.guestCopyLimit <= 0) return "Copies are not on offer right now";
   if (booth.printerDown) return "The printer is not answering; the attendant can help";
   if (printBlocker(booth)) return "The printer needs a refill; the attendant can help";
   const after = Math.min(booth.paperLeft, booth.inkLeft) - booth.pendingPrints;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gallerySetting, planSync, sessionLink, type GallerySetting } from "./gallery";
+import { galleryLink, gallerySetting, planSync, sessionLink, type GallerySetting } from "./gallery";
 
 const ID = "abcdefghjkmnpqrstuvw";
 
@@ -15,6 +15,27 @@ describe("sessionLink", () => {
 
   it("fills every placeholder and ignores whitespace around the template", () => {
     expect(sessionLink("  https://w.example/{id}?s={id} ", ID)).toBe(`https://w.example/${ID}?s=${ID}`);
+  });
+});
+
+describe("galleryLink", () => {
+  it("is off with nothing set, and treats an empty compose variable as unset", () => {
+    expect(galleryLink({})).toEqual({ kind: "off" });
+    expect(galleryLink({ GALLERY_SESSION_URL: "  " })).toEqual({ kind: "off" });
+  });
+
+  it("is on with a template or a prefix, and names the host for Setup", () => {
+    expect(galleryLink({ GALLERY_SESSION_URL: " https://w.example/i/booth/{id} " })).toEqual({
+      kind: "on",
+      template: "https://w.example/i/booth/{id}",
+      host: "w.example",
+    });
+    expect(galleryLink({ GALLERY_SESSION_URL: "https://w.example/i/booth" })).toMatchObject({ kind: "on", host: "w.example" });
+  });
+
+  it("reports a link a phone could not open rather than encoding it", () => {
+    expect(galleryLink({ GALLERY_SESSION_URL: "w.example/i/{id}" })).toMatchObject({ kind: "invalid", detail: expect.stringContaining("not a URL") });
+    expect(galleryLink({ GALLERY_SESSION_URL: "ftp://w.example/{id}" })).toMatchObject({ kind: "invalid", detail: expect.stringContaining("http") });
   });
 });
 

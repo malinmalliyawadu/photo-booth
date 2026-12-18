@@ -48,3 +48,13 @@ export function printBlocker(supplies: { paperLeft: number; inkLeft: number }): 
   if (supplies.paperLeft <= 0) return "The paper tray is empty";
   return null;
 }
+
+/**
+ * Why a guest starting now would get no print, or null when theirs would
+ * come out: the supplies, or a printer the worker reports as down. The
+ * kiosk says so before a group poses, not after.
+ */
+export function printsPaused(booth: { paperLeft: number; inkLeft: number; printerDown: boolean }): string | null {
+  if (booth.printerDown) return "The printer is not answering";
+  return printBlocker(booth);
+}

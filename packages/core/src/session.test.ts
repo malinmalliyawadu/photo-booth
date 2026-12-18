@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_SHOT_ATTEMPTS,
   TIMEOUTS_MS,
+  TIMEOUT_WARNING_MS,
   beginSession,
+  timeoutWarning,
   transition,
   type Effect,
   type SessionEvent,
@@ -318,6 +320,131 @@ describe("timeouts move a stalled session along", () => {
     expect(retake.state.phase).toBe("countdown");
     expect(retake.state.shot).toBe(1);
     expect(retake.state.takenCount).toBe(0);
+  });
+});
+
+describe("retaking one photo", () => {
+  /** Four photos taken, on the review. */
+  function atReview() {
+    let { state } = start(4);
+    for (let shot = 1; shot <= 4; shot++) {
+      state = step(state, { type: "countdown_elapsed", shot }).state;
+      state = step(state, { type: "shot_taken", shot }).state;
+    }
+    return state;
+  }
+
+  it("counts down to that photo alone, keeping the others", () => {
+    const redo = step(atReview(), { type: "retake", shot: 3 }, later(2000));
+    expect(redo.state).toMatchObject({ phase: "countdown", shot: 3, takenCount: 4, redo: true, timeoutAt: null });
+    expect(redo.effects).toEqual([{ kind: "countdown", shot: 3, at: later(7000) }]);
+  });
+
+  it("goes back to the review once it is taken, with a fresh deadline", () => {
+    let state = step(atReview(), { type: "retake", shot: 2 }).state;
+    state = step(state, { type: "countdown_elapsed", shot: 2 }).state;
+    const back = step(state, { type: "shot_taken", shot: 2 }, later(9000));
+    expect(back.state).toMatchObject({ phase: "review", shot: 2, takenCount: 4, redo: false, attempts: 0 });
+    expect(back.state.timeoutAt).toBe(later(9000 + TIMEOUTS_MS.review).toISOString());
+    expect(kinds(back.effects)).toEqual(["timeout"]);
+  });
+
+  it("retries like any photo, and gives up back on the review with the old photo kept", () => {
+    let state = step(atReview(), { type: "retake", shot: 2 }).state;
+    for (let attempt = 1; attempt < MAX_SHOT_ATTEMPTS; attempt++) {
+      state = step(state, { type: "countdown_elapsed", shot: 2 }).state;
+      state = step(state, { type: "shot_failed", shot: 2, reason: "dark" }).state;
+      expect(state).toMatchObject({ phase: "countdown", shot: 2, redo: true });
+    }
+    state = step(state, { type: "countdown_elapsed", shot: 2 }).state;
+    const back = step(state, { type: "shot_failed", shot: 2, reason: "dark" });
+    expect(back.state).toMatchObject({ phase: "review", takenCount: 4, redo: false, attempts: 0, countdownEndsAt: null });
+    expect(kinds(back.effects)).toEqual(["timeout"]);
+  });
+
+  it("refuses a photo the layout does not have", () => {
+    for (const shot of [0, 5, 1.5]) {
+      expect(transition(atReview(), { type: "retake", shot }, T0)).toMatchObject({ ok: false });
+    }
+  });
+
+  it("keeps the look, the props and the mirror", () => {
+    let state = step(atReview(), { type: "filter_chosen", filter: "vintage" }).state;
+    state = step(state, { type: "mirror_chosen", mirrored: true }).state;
+    state = step(state, { type: "retake", shot: 1 }).state;
+    state = step(state, { type: "countdown_elapsed", shot: 1 }).state;
+    state = step(state, { type: "shot_taken", shot: 1 }).state;
+    expect(state).toMatchObject({ phase: "review", filter: "vintage", mirrored: true });
+  });
+
+  it("can be started over mid-count", () => {
+    const state = step(atReview(), { type: "retake", shot: 2 }).state;
+    expect(step(state, { type: "cancelled", reason: "the guest started over" }).state).toMatchObject({ phase: "abandoned", redo: false });
+  });
+});
+
+describe("a guest still there gets more time", () => {
+  const at = (ms: number) => later(ms).toISOString();
+
+  it("keeps the review's deadline on the session, and clears it on the way out", () => {
+    const review = reviewing();
+    expect(review.timeoutAt).toBe(at(TIMEOUTS_MS.review));
+    expect(step(review, { type: "retake" }).state.timeoutAt).toBeNull();
+    expect(step(review, { type: "cancelled", reason: "guest left" }).state.timeoutAt).toBeNull();
+    const delivering = step(step(review, { type: "accepted" }).state, { type: "composed" }).state;
+    expect(delivering.timeoutAt).toBe(at(TIMEOUTS_MS.delivering));
+    expect(step(delivering, { type: "finished" }).state.timeoutAt).toBeNull();
+  });
+
+  it("gives the review its full time again from the tap, and the old timeout is then stale", () => {
+    const review = reviewing();
+    const tap = later(50_000);
+    const more = step(review, { type: "still_here" }, tap);
+    expect(more.state.phase).toBe("review");
+    expect(more.state.timeoutAt).toBe(new Date(tap.getTime() + TIMEOUTS_MS.review).toISOString());
+    expect(more.effects).toEqual([{ kind: "timeout", phase: "review", shot: 1, at: new Date(tap.getTime() + TIMEOUTS_MS.review) }]);
+
+    const old = { type: "timed_out", phase: "review", shot: 1, at: review.timeoutAt! } as const;
+    expect(transition(more.state, old, later(TIMEOUTS_MS.review))).toMatchObject({ ok: true, stale: true });
+    const due = { type: "timed_out", phase: "review", shot: 1, at: more.state.timeoutAt! } as const;
+    expect(step(more.state, due).state.phase).toBe("composing");
+  });
+
+  it("keeps the QR screen up for a group still scanning", () => {
+    const delivering = step(step(reviewing(), { type: "accepted" }).state, { type: "composed" }).state;
+    const more = step(delivering, { type: "still_here" }, later(80_000));
+    expect(more.state.phase).toBe("delivering");
+    expect(transition(more.state, { type: "timed_out", phase: "delivering", shot: 1, at: delivering.timeoutAt! }, later(90_000))).toMatchObject({ stale: true });
+  });
+
+  it("still honours a timeout armed before deadlines were kept", () => {
+    expect(step(reviewing(), { type: "timed_out", phase: "review", shot: 1 }).state.phase).toBe("composing");
+  });
+
+  it("is refused where there is nothing to decide", () => {
+    expect(transition(start().state, { type: "still_here" }, T0)).toMatchObject({ ok: false });
+    const composing = step(reviewing(), { type: "accepted" }).state;
+    expect(transition(composing, { type: "still_here" }, T0)).toMatchObject({ ok: false });
+  });
+});
+
+describe("timeoutWarning", () => {
+  const deadline = later(TIMEOUTS_MS.review).toISOString();
+
+  it("says nothing until the last stretch", () => {
+    expect(timeoutWarning({ phase: "review", timeoutAt: deadline }, T0)).toBeNull();
+    expect(timeoutWarning({ phase: "review", timeoutAt: deadline }, later(TIMEOUTS_MS.review - TIMEOUT_WARNING_MS - 1))).toBeNull();
+  });
+
+  it("counts the whole seconds left, down to zero and not past it", () => {
+    expect(timeoutWarning({ phase: "review", timeoutAt: deadline }, later(TIMEOUTS_MS.review - TIMEOUT_WARNING_MS))).toBe(15);
+    expect(timeoutWarning({ phase: "delivering", timeoutAt: deadline }, later(TIMEOUTS_MS.review - 1500))).toBe(2);
+    expect(timeoutWarning({ phase: "review", timeoutAt: deadline }, later(TIMEOUTS_MS.review + 5000))).toBe(0);
+  });
+
+  it("never warns while the booth itself is busy, or with no deadline", () => {
+    expect(timeoutWarning({ phase: "composing", timeoutAt: deadline }, later(TIMEOUTS_MS.review - 1000))).toBeNull();
+    expect(timeoutWarning({ phase: "review", timeoutAt: null }, T0)).toBeNull();
   });
 });
 

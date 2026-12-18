@@ -62,9 +62,11 @@ test("a guest finds an earlier print and has a copy, once", async ({ page, reque
 
 test("copies keep the last cards for new guests, and the attendant can switch them off", async ({ page, request }) => {
   const id = await takeOnePhoto(page, request);
-  await request.patch("/api/admin/booth", { data: { guestCopyLimit: 2, paperLeft: 2 } });
+  await request.patch("/api/admin/booth", { data: { guestCopyLimit: 2 } });
   await page.getByTestId("copies-open").click();
   await page.getByTestId(`print-${id}`).click();
+  // Down to the reserve while this guest is looking: they stay, and are told why not.
+  await request.patch("/api/admin/booth", { data: { paperLeft: 2 } });
   await expect(page.getByTestId("copy-refusal")).toHaveText(/kept for new photos/);
   await expect(page.getByTestId("print-copy")).toBeDisabled();
   expect((await request.post(`/api/sessions/${id}/copy`)).status()).toBe(409);
@@ -73,6 +75,19 @@ test("copies keep the last cards for new guests, and the attendant can switch th
   await request.patch("/api/admin/booth", { data: { paperLeft: 18 } });
   await expect(page.getByTestId("print-copy")).toBeEnabled();
   await expect(page.getByTestId("copies-left")).toHaveText("2 of 2 copies left for this print");
+
+  // Down to the reserve again, from the attract loop: no way in, and the
+  // prints themselves still go; an empty tray says so before anyone poses.
+  await page.goto("/");
+  await expect(page.getByTestId("attract")).toBeVisible();
+  await request.patch("/api/admin/booth", { data: { paperLeft: 2 } });
+  await expect(page.getByTestId("copies-open")).toHaveCount(0);
+  await expect(page.getByTestId("prints-paused")).toHaveCount(0);
+  await request.patch("/api/admin/booth", { data: { paperLeft: 0 } });
+  await expect(page.getByTestId("prints-paused")).toBeVisible();
+  await request.patch("/api/admin/booth", { data: { paperLeft: 18 } });
+  await expect(page.getByTestId("copies-open")).toBeVisible();
+  await page.getByTestId("copies-open").click();
 
   // Switched off while a guest is browsing: back to the attract loop, with no way in.
   await request.patch("/api/admin/booth", { data: { guestCopyLimit: 0 } });

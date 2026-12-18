@@ -43,11 +43,13 @@ export function rowToState(row: SessionRow): SessionState {
     attempts: row.attempts,
     countdownSeconds: row.countdownSeconds,
     countdownEndsAt: row.countdownEndsAt?.toISOString() ?? null,
+    timeoutAt: row.timeoutAt?.toISOString() ?? null,
     print: row.print,
     reason: row.reason,
     filter: row.filter,
     prop: row.prop,
     mirrored: row.mirrored,
+    redo: row.redo,
   };
 }
 
@@ -58,11 +60,13 @@ function stateToColumns(state: SessionState) {
     takenCount: state.takenCount,
     attempts: state.attempts,
     countdownEndsAt: state.countdownEndsAt ? new Date(state.countdownEndsAt) : null,
+    timeoutAt: state.timeoutAt ? new Date(state.timeoutAt) : null,
     print: state.print,
     reason: state.reason,
     filter: state.filter,
     prop: state.prop,
     mirrored: state.mirrored,
+    redo: state.redo,
     updatedAt: new Date(),
     ...(ACTIVE_PHASES.includes(state.phase) ? {} : { finishedAt: new Date() }),
   };
@@ -227,6 +231,19 @@ export async function chooseProp(id: string, prop: PropId): Promise<SessionRow> 
 /** The guest flipped the photos on the review screen, or flipped them back. */
 export async function chooseMirror(id: string, mirrored: boolean): Promise<SessionRow> {
   return commandSession(id, { type: "mirror_chosen", mirrored });
+}
+
+/** The guest asked to take every photo again, or with `shot` just that one. */
+export async function retake(id: string, shot?: number): Promise<SessionRow> {
+  return commandSession(id, shot === undefined ? { type: "retake" } : { type: "retake", shot });
+}
+
+/**
+ * A guest tapped the review or the QR screen while the kiosk warned it
+ * was about to move on. Refused once it has: the kiosk ignores that.
+ */
+export async function stillHere(id: string): Promise<SessionRow> {
+  return commandSession(id, { type: "still_here" });
 }
 
 /** What is known about a shot's frame besides the file: its size, upright, and the faces in it. */

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
-import { resetBooth, snapshot, waitForWorker } from "./helpers";
+import { confirmTap, resetBooth, snapshot, waitForWorker } from "./helpers";
 
 /**
  * The iPad as the camera, in WebKit with Playwright's mock front camera,
@@ -79,7 +79,7 @@ test.describe("with the camera allowed", () => {
     const first = (await snapshot(request)).session!.shots[0]!.url;
     await expect(page.getByTestId("review").locator(`img[src="${first}"]`).first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Retake" }).click();
+    await confirmTap(page, "retake");
     await expect(page.getByTestId("live")).toBeVisible();
     // The first photo is gone, not waiting in the tray for the new one.
     await expect(page.getByTestId("live").locator("footer img")).toHaveCount(0);
@@ -115,6 +115,8 @@ test("a blocked camera fails the session quickly and says why", async ({ page, r
   // Three attempts, each reported as soon as it fails rather than after
   // the 20 s capturing timeout.
   await expect(page.getByTestId("ended")).toBeVisible({ timeout: 20_000 });
+  // The guest hears what it means for their photos; the reason is the attendant's.
+  await expect(page.getByTestId("ended")).toContainText("the photos were not taken");
   const after = await snapshot(request);
   expect(after.recent[0]?.phase).toBe("failed");
   expect(after.recent[0]?.reason).toMatch(/^iPad camera:/);

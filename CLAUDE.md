@@ -67,12 +67,14 @@ finished session there and the QR links there; see **The gallery**.
 
 ```
 countdown ─(countdown_elapsed)─▶ capturing ─(shot_taken)─▶ countdown (next shot)
-                                     │                 └─▶ review (last shot)
+                                     │                 └─▶ review (last shot, or the one redone)
                                      └─(shot_failed)─▶ countdown (retry, 3 attempts) | failed
-review ─(filter_chosen | prop_chosen | mirror_chosen)─▶ review
+review ─(filter_chosen | prop_chosen | mirror_chosen | still_here)─▶ review
        ├─(retake)─▶ countdown (shot 1)
+       ├─(retake shot n)─▶ countdown (shot n, redo)
        └─(accepted | timed_out)─▶ composing ─(composed)─▶ delivering ─(finished | timed_out)─▶ done
                                             └─(compose_failed | timed_out)─▶ failed
+delivering ─(still_here)─▶ delivering
 any active phase ─(cancelled)─▶ abandoned
 ```
 
@@ -87,6 +89,13 @@ picked before posing: `startSession` takes them, so the session begins
 wearing them); the JPEGs are made once, from what
 was accepted, and the print and the sync follow from `composed`.
 
+A retake with a shot (`POST /api/sessions/{id}/retake` with `{"shot": n}`,
+a blink in photo 2) redoes that photo alone: `redo` is set, the countdown
+is to shot n, the new frame replaces the old one in its row (a new file,
+as always), and the session goes back to the review. The other photos are
+never touched, so a redo the camera cannot take after its three attempts
+returns to the review with the photos as they were, not to `failed`.
+
 `transition(state, event, now)` returns the next state plus **effects**,
 which become rows in the `jobs` table: `countdown` (due at the deadline),
 `capture`, `compose`, `print`, `sync`, and `timeout` (due later, carrying
@@ -94,7 +103,12 @@ the phase and shot it guards). Timing events that arrive late are ignored
 as stale; commands in the wrong phase are refused. A guest who walks away
 from the review still gets a print and a QR after 60 s; a QR screen
 nobody dismissed returns to the attract loop after 90 s. The constants are
-`TIMEOUTS_MS`.
+`TIMEOUTS_MS`. Neither is a surprise: for the last `TIMEOUT_WARNING_MS`
+(15 s) the kiosk says what is about to happen (`timeoutWarning`), and a
+tap then is `still_here`, which gives the phase its full time again. The
+deadline is on the session (`timeoutAt`), and the timeout job carries the
+one it was armed for, so a job for a deadline that was pushed back is
+stale.
 
 There is no "idle" or "pick layout" state in the database: with no active
 session the kiosk shows the attract loop and the picker locally, and
@@ -192,19 +206,21 @@ to the files:
   `PROPS` (which gives the booth row's default, so `pnpm db:generate`),
   the id in `e2e/helpers.ts`; existing booths keep their stored list and
   the attendant turns new ones on in Setup.
-- **Choosing.** After the layout, a "Try on some props" step shows the
-  viewfinder with the props on live; the guests start the countdown in
-  the ones they like (`POST /api/sessions` with `prop`), pose in them,
-  and may change them on the review, where each swatch is the biggest
-  face in the first photo wearing that prop (`prop_chosen`, review
-  only). `booth.props` is which ones the attendant offers; none
-  offered skips the step and the review's tab.
+- **Choosing.** After the layout, the get-ready screen (`ReadyScreen`)
+  shows the viewfinder with the props on live; the guests start the
+  countdown in the ones they like (`POST /api/sessions` with `prop`),
+  pose in them, and may change them on the review, where each swatch is
+  the biggest face in the first photo wearing that prop (`prop_chosen`,
+  review only). `booth.props` is which ones the attendant offers; none
+  offered leaves the props off that screen and the review's tab.
 
 ## Pose ideas (`packages/core/src/poses.ts`)
 
 For the guests who freeze when the countdown starts. With
-`booth.poseIdeas` on (Setup; the default), the step after the layout
-asks "Want some pose ideas?" beside the viewfinder: one idea per photo
+`booth.poseIdeas` on (Setup; the default), the get-ready screen after
+the layout has a "Pose ideas" switch, off to start with so a group that
+knows what to do waits out no reading time; on, it lays one idea per
+photo along the foot of the viewfinder
 ("Big smiles", "Back to back", "Jump!", a title of two to four words,
 a line on how to do it and a picture of it), drawn by `planPoses` to
 climb from a classic to a wild one (`energyLadder`), with "Other
@@ -216,8 +232,8 @@ the plan and beside the idea on the countdown. On the iPad the live tracker coun
 the plan is for that many (the most seen at once, so a face lost for a
 moment does not reshuffle it); with another camera, no detector or
 nobody in the frame yet, only what one person can do is suggested
-(`poseFits`). The guests who take them go on to the props, or straight
-into the countdown, and `POST /api/sessions` carries the plan as
+(`poseFits`). The guests who turn them on start the countdown with
+them, and `POST /api/sessions` carries the plan as
 `poses`; `startSession` checks it is one known idea per shot and that
 the booth offers them, and stores it on `sessions.poses`, fixed from
 then on, so a reload mid-count and a retake show the same ideas. The
@@ -266,7 +282,11 @@ link to put in the QR. Three variables, all optional:
   same header is the reachability check the heartbeat makes once a
   minute, which is the `sync` card on admin.
 - `GALLERY_SESSION_URL` (the app): the QR link, with `{id}` where the
-  session ID goes (or a prefix it is appended to).
+  session ID goes (or a prefix it is appended to). `galleryLink` reads it
+  into the snapshot (`qr`); unset or not an http(s) URL, the kiosk shows
+  no QR at all, only the print, because a code that scans to nothing is a
+  broken promise, and Setup says so. The kiosk draws the QR in the page
+  from the link (`kiosk/qr-code.tsx`), so the tag never waits on an image.
 
 `gallerySetting(env)` reads them and reports half a configuration
 instead of guessing; `planSync` decides whether a session is uploaded,
@@ -471,6 +491,36 @@ the context. `booth.sounds` switches them off from Setup.
   after it are skipped with "needs a refill" rather than each failing.
 - **Reprint** is a plain `print` job with `reprint: true`; it does not
   touch the session's phase.
+- **The kiosk's path is short and staged.** Attract, the layout, one
+  get-ready screen (props and pose ideas together; skipped when the
+  booth offers neither), the countdown, the review, the QR. Where the
+  guests are shows as a strip of film frames (`kiosk/progress.tsx`)
+  counting only the screens this visit shows, never as a "Step n of m"
+  label over the heading. The review opens on the print alone, centred
+  on its mat with the chime, for two seconds or until a tap, then the
+  choices come in (a view transition glides the print into its column);
+  only when this screen watched the photos being taken, so a reload
+  lands straight on the choices. A photo on the review's print is a
+  button: tapped, "Retake photo n" redoes that one alone.
+- **The kiosk works either way up.** Every screen with a print or a
+  viewfinder beside its choices lays them side by side in landscape and
+  stacks them in portrait (Tailwind's `landscape:` and `portrait:`
+  variants), where the looks become a row of tiles and the props two
+  rows of seven. A print with a line under it (the take-away without a
+  QR, a guest's copy) is sized to its own shape with `printRatio`, so
+  the two stay together however tall the screen. Admin is one column
+  on a phone, two from `xl` up.
+- **Throwing photos away takes two taps.** Start over (while posing and
+  on the review) and Retake all (which redoes every photo, and says how
+  many) are `ConfirmTap`s (`kiosk/guards.tsx`): the first tap turns the
+  button claret and asks again, and lets go after 3 s, so a stray finger
+  or the back of a hand holding a drink costs nothing. Retaking one
+  photo is two taps the same way: picking it, then its button. While prints are paused
+  (`printsPaused`: the printer down, no paper or ink) the attract screen
+  says so beside Begin, so a group learns it before they pose. A failed
+  session tells the guest what it means for their photos (every photo
+  taken: the photos are safe, the print failed), never the reason, which
+  is the attendant's, on admin.
 - **Guests print copies at the kiosk.** "Print a copy" on the attract
   screen opens the evening's prints (`GET /api/kiosk/prints`), newest
   first; the guest finds theirs and asks for another
@@ -483,7 +533,10 @@ the context. `booth.sounds` switches them off from Setup.
   `GUEST_COPY_RESERVE` for new guests' guestbook prints. Only finished,
   composed, undeleted sessions from the last 24 hours are offered, so a
   database not cleared between parties shows nobody last week's guests.
-  The attendant's Reprint ignores all of it. The picker and the prints
+  The attendant's Reprint ignores all of it. While no copy could be had
+  by anyone (`copiesPaused`: off, the printer down, no paper or ink, the
+  reserve reached) the attract screen does not offer the way in at all;
+  a guest already browsing stays, told why on their print. The picker and the prints
   go back to the attract loop after `KIOSK_IDLE_MS` untouched. **Send again** (`/api/admin/sessions/{id}/sync`)
   is a plain `sync` job the same way.
 - **Filters are a look on the session, not on the files.** The guest
@@ -502,7 +555,8 @@ the context. `booth.sounds` switches them off from Setup.
   `booth.filters` is which ones the attendant offers; with one on offer
   the review shows no chips and every session gets that one.
   **Mirroring is the same shape**: the "Mirrored" switch beside the
-  chips is a `mirror_chosen` event, `sessions.mirrored` is the choice,
+  chips (under the Look tab when props are offered too, since it
+  changes the whole photo the way a look does) is a `mirror_chosen` event, `sessions.mirrored` is the choice,
   `Composite` draws the photos with `scaleX(-1)` (the overlay stays),
   and the compositor flops them with sharp. Off by default: the
   true frame is what a DSLR gives, and text in the shot reads correctly.

@@ -80,6 +80,8 @@ const timeout: Handler = async (job) => {
     type: "timed_out",
     phase: job.payload.phase as Phase,
     shot: Number(job.payload.shot),
+    // The deadline it guards; a job queued before deadlines were kept has none.
+    ...(typeof job.payload.at === "string" ? { at: job.payload.at } : {}),
   });
 };
 

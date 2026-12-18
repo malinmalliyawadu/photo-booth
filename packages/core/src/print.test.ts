@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRINT_PX, mmToPx, printBlocker } from "./print";
+import { PRINT_PX, mmToPx, printBlocker, printsPaused } from "./print";
 
 describe("print dimensions", () => {
   it("is the postcard at 300 dpi", () => {
@@ -21,5 +21,16 @@ describe("printBlocker", () => {
     expect(printBlocker({ paperLeft: 0, inkLeft: 10 })).toBe("The paper tray is empty");
     expect(printBlocker({ paperLeft: 5, inkLeft: 0 })).toBe("The ink cassette is used up");
     expect(printBlocker({ paperLeft: 0, inkLeft: 0 })).toBe("The ink cassette is used up");
+  });
+});
+
+describe("printsPaused", () => {
+  it("is quiet while a new guest's print would come out", () => {
+    expect(printsPaused({ paperLeft: 3, inkLeft: 3, printerDown: false })).toBeNull();
+  });
+
+  it("names a printer that is down before the supplies, then the supplies", () => {
+    expect(printsPaused({ paperLeft: 0, inkLeft: 3, printerDown: true })).toBe("The printer is not answering");
+    expect(printsPaused({ paperLeft: 0, inkLeft: 3, printerDown: false })).toBe("The paper tray is empty");
   });
 });

@@ -83,7 +83,7 @@ export function AdminShell({ initial, children }: { initial: Snapshot; children:
           </nav>
         </aside>
 
-        <div className="relative mx-auto w-full max-w-xl px-4 pt-safe-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:max-w-2xl md:px-10 md:pb-16">
+        <div className="relative mx-auto w-full max-w-xl px-4 pt-safe-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:max-w-2xl md:px-10 md:pb-16 xl:max-w-6xl">
           <header className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="eyebrow md:hidden">Booth admin</p>

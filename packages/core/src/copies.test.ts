@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUEST_COPY_RESERVE, GUEST_COPY_WINDOW_MS, copiesLeft, copyRefusal, isFindable, type CopyBooth, type CopySession } from "./copies";
+import { GUEST_COPY_RESERVE, GUEST_COPY_WINDOW_MS, copiesLeft, copiesPaused, copyRefusal, isFindable, type CopyBooth, type CopySession } from "./copies";
 
 const now = new Date("2027-03-20T22:00:00Z");
 
@@ -92,5 +92,23 @@ describe("copyRefusal", () => {
     expect(copyRefusal(booth({ inkLeft: enough - 1 }), session(), now)).toMatch(/kept for new photos/);
     expect(copyRefusal(booth({ paperLeft: enough + 1, pendingPrints: 1 }), session(), now)).toBeNull();
     expect(copyRefusal(booth({ paperLeft: enough + 1, pendingPrints: 2 }), session(), now)).toMatch(/kept for new photos/);
+  });
+});
+
+describe("copiesPaused", () => {
+  it("lets the kiosk offer copies while any print could have one", () => {
+    expect(copiesPaused(booth())).toBeNull();
+  });
+
+  it("closes the way in for everyone while the attendant, the printer or the reserve says no", () => {
+    expect(copiesPaused(booth({ guestCopyLimit: 0 }))).toMatch(/not on offer/);
+    expect(copiesPaused(booth({ printerDown: true }))).toMatch(/not answering/);
+    expect(copiesPaused(booth({ paperLeft: 0 }))).toMatch(/refill/);
+    expect(copiesPaused(booth({ paperLeft: GUEST_COPY_RESERVE + 1, pendingPrints: 1 }))).toMatch(/kept for new photos/);
+  });
+
+  it("is the booth-wide part of every refusal", () => {
+    const b = booth({ printerDown: true });
+    expect(copyRefusal(b, session(), now)).toBe(copiesPaused(b));
   });
 });

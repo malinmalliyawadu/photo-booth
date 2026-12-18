@@ -80,3 +80,14 @@ export async function photoAsCamera(page: Page, file: string): Promise<void> {
     MediaDevices.prototype.getUserMedia = open;
   }, url);
 }
+
+/**
+ * Taps a button that throws photos away (start over, retake): the first
+ * tap only arms it, which is checked, and the second does it.
+ */
+export async function confirmTap(page: Page, testId: string): Promise<void> {
+  const button = page.getByTestId(testId);
+  await button.click();
+  await expect(button).toHaveAttribute("data-armed", "true");
+  await button.click();
+}
