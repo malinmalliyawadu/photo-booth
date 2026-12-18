@@ -102,6 +102,8 @@ export interface SessionView {
   countdownEndsAt: string | null;
   /** When the phase's timeout moves the session along, or null; the kiosk warns before it. */
   timeoutAt: string | null;
+  /** Counting down to redo `shot` alone, from the review. */
+  redo: boolean;
   print: PrintStatus | null;
   reason: string | null;
   printCount: number;
@@ -227,6 +229,7 @@ function toView(row: SessionRow, shotRows: ShotRow[]): SessionView {
     countdownSeconds: row.countdownSeconds,
     countdownEndsAt: row.countdownEndsAt?.toISOString() ?? null,
     timeoutAt: row.timeoutAt?.toISOString() ?? null,
+    redo: row.redo,
     print: row.print,
     reason: row.reason,
     printCount: row.printCount,

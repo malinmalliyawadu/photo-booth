@@ -49,6 +49,7 @@ export function rowToState(row: SessionRow): SessionState {
     filter: row.filter,
     prop: row.prop,
     mirrored: row.mirrored,
+    redo: row.redo,
   };
 }
 
@@ -65,6 +66,7 @@ function stateToColumns(state: SessionState) {
     filter: state.filter,
     prop: state.prop,
     mirrored: state.mirrored,
+    redo: state.redo,
     updatedAt: new Date(),
     ...(ACTIVE_PHASES.includes(state.phase) ? {} : { finishedAt: new Date() }),
   };
@@ -229,6 +231,11 @@ export async function chooseProp(id: string, prop: PropId): Promise<SessionRow> 
 /** The guest flipped the photos on the review screen, or flipped them back. */
 export async function chooseMirror(id: string, mirrored: boolean): Promise<SessionRow> {
   return commandSession(id, { type: "mirror_chosen", mirrored });
+}
+
+/** The guest asked to take every photo again, or with `shot` just that one. */
+export async function retake(id: string, shot?: number): Promise<SessionRow> {
+  return commandSession(id, shot === undefined ? { type: "retake" } : { type: "retake", shot });
 }
 
 /**

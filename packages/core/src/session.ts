@@ -10,10 +10,11 @@
  * session is allowed to do.
  *
  *   countdown ─(countdown_elapsed)─▶ capturing ─(shot_taken)─▶ countdown (next shot)
- *                                        │                 └─▶ review (last shot)
+ *                                        │                 └─▶ review (last shot, or the one redone)
  *                                        └─(shot_failed)─▶ countdown (retry) | failed
  *   review ─(filter_chosen | prop_chosen | mirror_chosen | still_here)─▶ review
  *          ├─(retake)─▶ countdown (shot 1)
+ *          ├─(retake shot n)─▶ countdown (shot n, redo)
  *          └─(accepted | timed_out)─▶ composing ─(composed)─▶ delivering ─(finished | timed_out)─▶ done
  *                                               └─(compose_failed | timed_out)─▶ failed
  *   delivering ─(still_here)─▶ delivering
@@ -28,7 +29,14 @@
  * Timing events (`countdown_elapsed`, `timed_out`) carry the phase and
  * shot they were armed for, and a timeout its deadline too, and are
  * ignored when the session has moved on or the deadline was pushed back
- * (`still_here`), so a stale job is harmless. Command events (`accepted`, `cancelled`
+ * (`still_here`), so a stale job is harmless.
+ *
+ * A retake of one photo (a blink in photo 2) redoes that shot alone:
+ * the session counts down to it with `redo` set, the new frame replaces
+ * the old one, and the guest is back on the review. The other photos
+ * are never touched, so the old frame stays until the new one lands,
+ * and a redo the camera cannot take returns to the review with the
+ * photos as they were, not to a failed session. Command events (`accepted`, `cancelled`
  * ...) in the wrong phase are refused, so a double tap cannot skip a step.
  */
 
@@ -77,6 +85,11 @@ export interface SessionState {
   prop: PropId;
   /** The photos drawn flipped, the way the mirror showed the guest; chosen on the review screen. */
   mirrored: boolean;
+  /**
+   * The countdown is to redo `shot` alone, from the review: the other
+   * photos are kept, and the review comes back once it is taken.
+   */
+  redo: boolean;
 }
 
 export type SessionEvent =
@@ -86,7 +99,8 @@ export type SessionEvent =
   | { type: "composed" }
   | { type: "compose_failed"; reason: string }
   | { type: "accepted" }
-  | { type: "retake" }
+  /** Every photo again, or with `shot` just that one. */
+  | { type: "retake"; shot?: number }
   | { type: "filter_chosen"; filter: FilterId }
   | { type: "prop_chosen"; prop: PropId }
   | { type: "mirror_chosen"; mirrored: boolean }
@@ -198,6 +212,7 @@ export function beginSession(
     filter: input.filter ?? DEFAULT_FILTER,
     prop: input.prop ?? DEFAULT_PROP,
     mirrored: false,
+    redo: false,
   };
   return armCountdown(state, 1, now);
 }
@@ -213,6 +228,11 @@ export function transition(state: SessionState, event: SessionEvent, now: Date):
     case "shot_taken": {
       if (state.phase !== "capturing" || state.shot !== event.shot) {
         return refuse(`shot ${event.shot} taken in ${describe(state)}`);
+      }
+      // The one photo redone replaces the old one; the rest were kept.
+      if (state.redo) {
+        const [next, guard] = withTimeout({ ...state, phase: "review", redo: false, attempts: 0 }, now);
+        return ok(next, [guard]);
       }
       const takenCount = state.takenCount + 1;
       if (takenCount < state.shotCount) {
@@ -244,7 +264,11 @@ export function transition(state: SessionState, event: SessionEvent, now: Date):
 
     case "retake": {
       if (state.phase !== "review") return refuse(`retake in ${describe(state)}`);
-      return armCountdownTransition({ ...state, takenCount: 0, attempts: 0 }, 1, now);
+      if (event.shot === undefined) return armCountdownTransition({ ...state, takenCount: 0, attempts: 0 }, 1, now);
+      if (!Number.isInteger(event.shot) || event.shot < 1 || event.shot > state.shotCount) {
+        return refuse(`retake of photo ${event.shot} in ${describe(state)}`);
+      }
+      return armCountdownTransition({ ...state, attempts: 0, redo: true }, event.shot, now);
     }
 
     // The guest compares the looks and the props on the review screen,
@@ -299,7 +323,7 @@ export function transition(state: SessionState, event: SessionEvent, now: Date):
 
     case "cancelled": {
       if (!isActivePhase(state.phase)) return refuse(`cancelled in ${describe(state)}`);
-      return ok({ ...state, phase: "abandoned", countdownEndsAt: null, timeoutAt: null, reason: event.reason }, []);
+      return ok({ ...state, phase: "abandoned", countdownEndsAt: null, timeoutAt: null, redo: false, reason: event.reason }, []);
     }
 
     case "timed_out": {
@@ -335,6 +359,11 @@ function deliver(state: SessionState, now: Date): Transition {
 
 function retryOrFail(state: SessionState, reason: string, now: Date): Transition {
   const attempts = state.attempts + 1;
+  // Every photo is still on disk: give up on the redo, keep the old one.
+  if (attempts >= MAX_SHOT_ATTEMPTS && state.redo) {
+    const [next, guard] = withTimeout({ ...state, phase: "review", redo: false, attempts: 0, countdownEndsAt: null }, now);
+    return ok(next, [guard]);
+  }
   if (attempts >= MAX_SHOT_ATTEMPTS) {
     return ok(
       { ...state, phase: "failed", countdownEndsAt: null, timeoutAt: null, attempts, reason },

@@ -49,6 +49,7 @@
   --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
 
   --animate-rise: rise 800ms var(--ease-out-expo) both;
+  --animate-reveal: reveal 1100ms var(--ease-out-expo) both;
   --animate-fade: fade 600ms ease-out both;
   --animate-flash: flash 700ms ease-out both;
   --animate-tick: tick 900ms var(--ease-out-expo) both;
@@ -62,6 +63,11 @@
 
   @keyframes rise {
     from { opacity: 0; transform: translateY(22px); }
+    to { opacity: 1; transform: none; }
+  }
+  /* The print landing on the review: up from just below, settling to its size. */
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(28px) scale(0.94); }
     to { opacity: 1; transform: none; }
   }
   @keyframes fade {
@@ -157,9 +163,15 @@
     .animate-drift, .animate-breathe, .animate-glow, .animate-kenburns, .animate-develop {
       animation: none;
     }
-    .animate-rise, .animate-tick, .animate-fade {
+    .animate-rise, .animate-tick, .animate-fade, .animate-reveal {
       animation-duration: 1ms;
     }
+  }
+
+  /* The review's print gliding from its reveal into its column. */
+  ::view-transition-group(review-print) {
+    animation-duration: 650ms;
+    animation-timing-function: var(--ease-out-expo);
   }
 }
 
@@ -246,6 +258,7 @@
     font-size: 1.75rem;
     font-weight: 600;
     letter-spacing: 0.005em;
+    white-space: nowrap;
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 18px 60px -12px rgb(217 181 106 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.5);
     transition: transform 140ms var(--ease-out-expo), filter 140ms;
   }

@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "redo" boolean DEFAULT false NOT NULL;

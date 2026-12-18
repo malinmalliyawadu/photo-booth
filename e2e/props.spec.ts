@@ -37,9 +37,9 @@ test("the guests try props on live, pose in them, change them on the review, and
   await page.getByTestId(`layout-${layout.id}`).click();
 
   // Every prop on offer, and none; the first prop is on to start with.
-  const props = page.getByTestId("props");
+  const props = page.getByTestId("ready");
   await expect(props).toBeVisible();
-  await expect(props.getByText("Step two of four")).toBeVisible();
+  await expect(props.getByTestId("progress")).toHaveAttribute("aria-label", "Step 2 of 5");
   for (const id of ["none", ...ALL_PROPS]) await expect(page.getByTestId(`prop-${id}`)).toBeVisible();
   await expect(page.getByTestId("prop-crown")).toHaveAttribute("aria-checked", "true");
 
@@ -140,7 +140,7 @@ test("a prop the booth does not offer is refused, before posing and on the revie
   await page.getByTestId("attract").click();
   await page.getByTestId(`layout-${layout.id}`).click();
   await expect(page.getByTestId("live")).toBeVisible();
-  await expect(page.getByTestId("props")).toHaveCount(0);
+  await expect(page.getByTestId("ready")).toHaveCount(0);
   expect((await snapshot(request)).session?.prop).toBe("none");
 });
 

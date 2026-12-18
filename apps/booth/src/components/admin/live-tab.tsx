@@ -13,37 +13,22 @@ import { useAdmin } from "./shell";
 export function LiveTab() {
   const { snapshot, setBooth } = useAdmin();
   const { booth, components, session, templates, queue } = snapshot;
+  // On a phone: who is in the booth, the pause, the supplies, then the
+  // components, which the verdict above already sums up. Wider, two
+  // columns: the guest and the components beside the pause and the supplies.
   return (
-    <>
-      <Section title="Right now" eyebrow={session ? "In the booth" : "Idle"}>
+    <div className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-6">
+      <Section title="Right now" eyebrow={session ? "In the booth" : "Idle"} className="xl:col-start-1 xl:row-start-1">
         {session ? (
           <ActiveSession session={session} templates={templates} />
         ) : (
           <p className="text-sm text-ivory-soft">Nobody in the booth. The attract loop is showing.</p>
         )}
-        <div className="mt-4 grid grid-cols-2 gap-2" data-testid="components">
-          {COMPONENT_NAMES.map((name) => (
-            <ComponentCard
-              key={name}
-              name={name}
-              value={components[name]}
-              tone={componentTone(snapshot, name)}
-              now={snapshot.at}
-              reporter={name === "camera" && booth.cameraMode === "ipad" ? "the iPad" : "the worker"}
-            />
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="pill pill-off">
-            <UploadCloud className="h-3.5 w-3.5" /> {queue.pendingSync} {queue.pendingSync === 1 ? "upload" : "uploads"} queued
-          </span>
-          {queue.failed > 0 && <span className="pill pill-error">{queue.failed} jobs failed</span>}
-        </div>
       </Section>
 
       <button
         type="button"
-        className={`btn mt-5 w-full min-h-14 text-base ${booth.paused ? "btn-primary" : ""}`}
+        className={`btn mt-5 w-full min-h-14 text-base xl:col-start-2 xl:row-start-1 ${booth.paused ? "btn-primary" : ""}`}
         onClick={() => setBooth({ paused: !booth.paused }, "Pause")}
         data-testid="pause"
       >
@@ -51,7 +36,7 @@ export function LiveTab() {
         {booth.paused ? "Resume the booth" : "Pause the booth"}
       </button>
 
-      <Section title="Supplies" eyebrow="SELPHY CP1300">
+      <Section title="Supplies" eyebrow="SELPHY CP1300" className="xl:col-start-2 xl:row-start-2">
         <Supply
           icon={<Layers className="h-4 w-4" />}
           label="Paper"
@@ -80,7 +65,28 @@ export function LiveTab() {
           refillTestId="new-ink"
         />
       </Section>
-    </>
+
+      <Section title="Components" className="xl:col-start-1 xl:row-start-2">
+        <div className="grid grid-cols-2 gap-2" data-testid="components">
+          {COMPONENT_NAMES.map((name) => (
+            <ComponentCard
+              key={name}
+              name={name}
+              value={components[name]}
+              tone={componentTone(snapshot, name)}
+              now={snapshot.at}
+              reporter={name === "camera" && booth.cameraMode === "ipad" ? "the iPad" : "the worker"}
+            />
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="pill pill-off">
+            <UploadCloud className="h-3.5 w-3.5" /> {queue.pendingSync} {queue.pendingSync === 1 ? "upload" : "uploads"} queued
+          </span>
+          {queue.failed > 0 && <span className="pill pill-error">{queue.failed} jobs failed</span>}
+        </div>
+      </Section>
+    </div>
   );
 }
 

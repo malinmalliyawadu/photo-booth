@@ -323,6 +323,66 @@ describe("timeouts move a stalled session along", () => {
   });
 });
 
+describe("retaking one photo", () => {
+  /** Four photos taken, on the review. */
+  function atReview() {
+    let { state } = start(4);
+    for (let shot = 1; shot <= 4; shot++) {
+      state = step(state, { type: "countdown_elapsed", shot }).state;
+      state = step(state, { type: "shot_taken", shot }).state;
+    }
+    return state;
+  }
+
+  it("counts down to that photo alone, keeping the others", () => {
+    const redo = step(atReview(), { type: "retake", shot: 3 }, later(2000));
+    expect(redo.state).toMatchObject({ phase: "countdown", shot: 3, takenCount: 4, redo: true, timeoutAt: null });
+    expect(redo.effects).toEqual([{ kind: "countdown", shot: 3, at: later(7000) }]);
+  });
+
+  it("goes back to the review once it is taken, with a fresh deadline", () => {
+    let state = step(atReview(), { type: "retake", shot: 2 }).state;
+    state = step(state, { type: "countdown_elapsed", shot: 2 }).state;
+    const back = step(state, { type: "shot_taken", shot: 2 }, later(9000));
+    expect(back.state).toMatchObject({ phase: "review", shot: 2, takenCount: 4, redo: false, attempts: 0 });
+    expect(back.state.timeoutAt).toBe(later(9000 + TIMEOUTS_MS.review).toISOString());
+    expect(kinds(back.effects)).toEqual(["timeout"]);
+  });
+
+  it("retries like any photo, and gives up back on the review with the old photo kept", () => {
+    let state = step(atReview(), { type: "retake", shot: 2 }).state;
+    for (let attempt = 1; attempt < MAX_SHOT_ATTEMPTS; attempt++) {
+      state = step(state, { type: "countdown_elapsed", shot: 2 }).state;
+      state = step(state, { type: "shot_failed", shot: 2, reason: "dark" }).state;
+      expect(state).toMatchObject({ phase: "countdown", shot: 2, redo: true });
+    }
+    state = step(state, { type: "countdown_elapsed", shot: 2 }).state;
+    const back = step(state, { type: "shot_failed", shot: 2, reason: "dark" });
+    expect(back.state).toMatchObject({ phase: "review", takenCount: 4, redo: false, attempts: 0, countdownEndsAt: null });
+    expect(kinds(back.effects)).toEqual(["timeout"]);
+  });
+
+  it("refuses a photo the layout does not have", () => {
+    for (const shot of [0, 5, 1.5]) {
+      expect(transition(atReview(), { type: "retake", shot }, T0)).toMatchObject({ ok: false });
+    }
+  });
+
+  it("keeps the look, the props and the mirror", () => {
+    let state = step(atReview(), { type: "filter_chosen", filter: "vintage" }).state;
+    state = step(state, { type: "mirror_chosen", mirrored: true }).state;
+    state = step(state, { type: "retake", shot: 1 }).state;
+    state = step(state, { type: "countdown_elapsed", shot: 1 }).state;
+    state = step(state, { type: "shot_taken", shot: 1 }).state;
+    expect(state).toMatchObject({ phase: "review", filter: "vintage", mirrored: true });
+  });
+
+  it("can be started over mid-count", () => {
+    const state = step(atReview(), { type: "retake", shot: 2 }).state;
+    expect(step(state, { type: "cancelled", reason: "the guest started over" }).state).toMatchObject({ phase: "abandoned", redo: false });
+  });
+});
+
 describe("a guest still there gets more time", () => {
   const at = (ms: number) => later(ms).toISOString();
 

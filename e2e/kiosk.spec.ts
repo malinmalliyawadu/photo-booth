@@ -224,6 +224,59 @@ test("a filter and the mirror survive a retake, and one filter on offer asks not
   expect((await snapshot(request)).session?.filter).toBe("mono");
 });
 
+test("a blink costs one photo: tap it on the review and only that one is taken again", async ({ page, request }) => {
+  const s = await snapshot(request);
+  const four = s.templates.find((t) => t.active && t.shotCount === 4)!;
+  await page.goto("/");
+  await page.getByTestId("attract").click();
+  await page.getByTestId(`layout-${four.id}`).click();
+  const review = page.getByTestId("review");
+  // The photos were just taken here, so the print has the screen to itself first.
+  await expect(review).toHaveAttribute("data-revealing", { timeout: 20_000 });
+  await expect(page.getByTestId("pick-hint")).toBeVisible();
+  const before = (await snapshot(request)).session!;
+  const urls = before.shots.map((shot) => shot.url);
+
+  // Picking a photo is the first tap; tapping it again lets it go.
+  await review.locator('[data-shot="2"]').first().click();
+  await expect(review).toHaveAttribute("data-picked", "2");
+  await expect(page.getByTestId("retake")).toHaveCount(0);
+  await review.locator('[data-shot="2"]').first().click();
+  await expect(page.getByTestId("retake")).toBeVisible();
+  await review.locator('[data-shot="2"]').first().click();
+  await expect(page.getByTestId("retake-one")).toHaveText(/Retake photo 2/);
+  await page.getByTestId("retake-one").click();
+
+  // One countdown, for that photo, and back to the review.
+  await expect(page.getByTestId("shot-label")).toHaveText("Photo 2 again");
+  await expect(page.getByTestId("hold-still")).toBeVisible();
+  await expect(review).toBeVisible({ timeout: 20_000 });
+  const after = (await snapshot(request)).session!;
+  expect(after).toMatchObject({ phase: "review", takenCount: 4, redo: false });
+  const again = after.shots.map((shot) => shot.url);
+  expect(again).toHaveLength(4);
+  expect(again[1]).not.toBe(urls[1]);
+  expect([again[0], again[2], again[3]]).toEqual([urls[0], urls[2], urls[3]]);
+
+  // The API holds the same line: only a photo the layout has, only on the review.
+  expect((await request.post(`/api/sessions/${after.id}/retake`, { data: { shot: 5 } })).status()).toBe(409);
+  expect((await request.post(`/api/sessions/${after.id}/retake`, { data: { shot: "two" } })).status()).toBe(400);
+
+  // A reload on the review goes straight to the choices.
+  await page.reload();
+  await expect(page.getByTestId("filters")).toBeVisible();
+  await expect(review).not.toHaveAttribute("data-revealing");
+
+  // A one-photo layout has nothing to pick: Retake is the whole session.
+  await confirmTap(page, "start-over");
+  const one = s.templates.find((t) => t.active && t.shotCount === 1)!;
+  await page.getByTestId("attract").click();
+  await page.getByTestId(`layout-${one.id}`).click();
+  await expect(page.getByTestId("retake")).toHaveText("Retake", { timeout: 20_000 });
+  await expect(review.locator("[data-shot]")).toHaveCount(0);
+  await expect(page.getByTestId("pick-hint")).toHaveCount(0);
+});
+
 test("the API refuses a filter the booth does not offer, or a filter or mirror chosen too late", async ({ request }) => {
   await request.patch("/api/admin/booth", { data: { filters: ["pop", "colour", "colour"] } });
   // Stored tidy: catalogue order, no duplicates.

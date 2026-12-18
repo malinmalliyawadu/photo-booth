@@ -26,6 +26,17 @@ export type Photo = string | Pick<ShotView, "url" | "width" | "height" | "faces"
 const MAT = 0.025;
 
 /**
+ * The shape of a print as `Composite` draws it, width over height. The
+ * mat's padding is a share of the width on every side, so the matted
+ * box is a little squarer than the print inside it.
+ */
+export function printRatio(template: Pick<TemplateSummary, "width" | "height">, mat = false): number {
+  const ratio = template.width / template.height;
+  const pad = mat ? MAT : 0;
+  return (ratio * (1 + 2 * pad)) / (1 + 2 * pad * ratio);
+}
+
+/**
  * A layout with photos in its slots. Until a session is composed the
  * browser draws it: the photos sit under the knocked-out template
  * overlay at the slot rectangles, scaled by percentage so one component
@@ -46,6 +57,8 @@ export function Composite({
   className = "",
   fit = false,
   mat = false,
+  onSlot,
+  selected = null,
 }: {
   template: Pick<TemplateSummary, "width" | "height" | "slots" | "screenUrl" | "name">;
   /** Shot number to photo. Missing shots render as an empty slot. */
@@ -68,14 +81,15 @@ export function Composite({
   fit?: boolean;
   /** Show it as a print: on an ivory mat with a deep shadow. */
   mat?: boolean;
+  /** Make each photo a button (the review's retake of one photo): called with its shot. */
+  onSlot?: (shot: number) => void;
+  /** The shot picked with `onSlot`: its slots ringed in gold, the others dimmed. */
+  selected?: number | null;
 }) {
   const { width, height } = template;
-  const ratio = width / height;
   const look = cssFilter(filter);
   const pad = mat ? MAT : 0;
-  // The mat's padding is a share of the width on every side, so the
-  // matted box is a little squarer than the print inside it.
-  const outer = (ratio * (1 + 2 * pad)) / (1 + 2 * pad * ratio);
+  const outer = printRatio(template, mat);
   const print = (
     <div className="relative h-full w-full overflow-hidden bg-velvet-lifted" style={{ aspectRatio: `${width} / ${height}` }}>
       {composed ? (
@@ -83,6 +97,7 @@ export function Composite({
       ) : (
         <BrowserDrawn template={template} photos={photos} look={look} prop={prop} mirrored={mirrored} />
       )}
+      {onSlot && <SlotButtons template={template} onSlot={onSlot} selected={selected} />}
     </div>
   );
   const box = (
@@ -98,6 +113,50 @@ export function Composite({
   );
   if (!fit) return box;
   return <div className="flex h-full w-full items-center justify-center [container-type:size]">{box}</div>;
+}
+
+/**
+ * One button over each photo, above the overlay so a tap lands on it.
+ * A shot drawn in several slots (the double strip) lights all of them,
+ * since it is one photo.
+ */
+function SlotButtons({
+  template,
+  onSlot,
+  selected,
+}: {
+  template: Pick<TemplateSummary, "width" | "height" | "slots">;
+  onSlot: (shot: number) => void;
+  selected: number | null;
+}) {
+  const { width, height, slots } = template;
+  return (
+    <>
+      {slots.map((slot, i) => {
+        const on = selected === slot.shot;
+        return (
+          <button
+            key={i}
+            type="button"
+            aria-label={`Photo ${slot.shot}`}
+            aria-pressed={on}
+            onClick={() => onSlot(slot.shot)}
+            data-testid={`slot-${i + 1}`}
+            data-shot={slot.shot}
+            className={`absolute transition-[background-color,box-shadow] duration-200 ${
+              on ? "shadow-[inset_0_0_0_4px_var(--color-gold),0_0_30px_-4px_var(--color-gold)]" : selected !== null ? "bg-velvet/50" : ""
+            }`}
+            style={{
+              left: `${(slot.x / width) * 100}%`,
+              top: `${(slot.y / height) * 100}%`,
+              width: `${(slot.width / width) * 100}%`,
+              height: `${(slot.height / height) * 100}%`,
+            }}
+          />
+        );
+      })}
+    </>
+  );
 }
 
 function BrowserDrawn({

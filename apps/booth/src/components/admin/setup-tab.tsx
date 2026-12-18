@@ -26,140 +26,144 @@ export function SetupTab() {
   const { snapshot, setBooth, run, notify } = useAdmin();
   const { booth, templates } = snapshot;
   const router = useRouter();
+  // Two columns where there is room; the sections flow down the first
+  // and on into the second, each kept whole.
   return (
     <>
-      <Section title="The booth" eyebrow="Settings">
-        <EventName value={booth.eventName} onSave={(eventName) => setBooth({ eventName }, "Event name")} />
-        <Row label="Camera">
-          <Segmented<CameraMode>
-            value={booth.cameraMode}
-            options={[
-              ["fake", "Fake"],
-              ["gphoto2", "DSLR"],
-              ["ipad", "iPad"],
-            ]}
-            onChange={(cameraMode) => setBooth({ cameraMode }, "Camera")}
-            testPrefix="camera"
-          />
-        </Row>
-        <Row label="Countdown" hint="before each photo">
-          <Stepper value={booth.countdownSeconds} min={1} max={15} suffix="s" onChange={(countdownSeconds) => setBooth({ countdownSeconds }, "Countdown")} />
-        </Row>
-        <Row label="Sounds" hint="ticks, shutter, chime">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={booth.sounds}
-            onClick={() => setBooth({ sounds: !booth.sounds }, "Sounds")}
-            className="flex items-center gap-3 justify-self-start text-sm font-semibold"
-            data-testid="sounds"
-          >
-            <span className="switch" aria-checked={booth.sounds} aria-hidden />
-            {booth.sounds ? <Volume2 className="h-4 w-4 text-ivory-faint" /> : <VolumeX className="h-4 w-4 text-ivory-faint" />}
-            {booth.sounds ? "On" : "Off"}
-          </button>
-        </Row>
-        <Row label="Pose ideas" hint="a step before posing">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={booth.poseIdeas}
-            onClick={() => setBooth({ poseIdeas: !booth.poseIdeas }, "Pose ideas")}
-            className="flex items-center gap-3 justify-self-start text-sm font-semibold"
-            data-testid="pose-ideas"
-          >
-            <span className="switch" aria-checked={booth.poseIdeas} aria-hidden />
-            <Sparkles className="h-4 w-4 text-ivory-faint" />
-            {booth.poseIdeas ? "Offered" : "Off"}
-          </button>
-        </Row>
-        <Row label="Copies" hint="per print, at the kiosk">
-          <Segmented<string>
-            value={String(booth.guestCopyLimit)}
-            options={Array.from({ length: GUEST_COPY_LIMIT_MAX + 1 }, (_, n): [string, string] => [String(n), n === 0 ? "Off" : String(n)])}
-            onChange={(v) => setBooth({ guestCopyLimit: Number(v) }, "Copies")}
-            testPrefix="copies"
-          />
-        </Row>
-        <Row label="QR code" hint="set in .env">
-          <QrLink link={snapshot.qr} />
-        </Row>
-        <Row label="Only offer" hint="skips the picker">
-          <select
-            className="field"
-            value={booth.lockedTemplateId ?? ""}
-            onChange={(e) => setBooth({ lockedTemplateId: e.target.value || null }, "Layout lock")}
-            data-testid="lock"
-          >
-            <option value="">Every active layout</option>
+      <div className="xl:mt-5 xl:columns-2 xl:gap-6 xl:[&>section]:mt-0 xl:[&>section]:mb-5 xl:[&>section]:break-inside-avoid">
+        <Section title="The booth" eyebrow="Settings">
+          <EventName value={booth.eventName} onSave={(eventName) => setBooth({ eventName }, "Event name")} />
+          <Row label="Camera">
+            <Segmented<CameraMode>
+              value={booth.cameraMode}
+              options={[
+                ["fake", "Fake"],
+                ["gphoto2", "DSLR"],
+                ["ipad", "iPad"],
+              ]}
+              onChange={(cameraMode) => setBooth({ cameraMode }, "Camera")}
+              testPrefix="camera"
+            />
+          </Row>
+          <Row label="Countdown" hint="before each photo">
+            <Stepper value={booth.countdownSeconds} min={1} max={15} suffix="s" onChange={(countdownSeconds) => setBooth({ countdownSeconds }, "Countdown")} />
+          </Row>
+          <Row label="Sounds" hint="ticks, shutter, chime">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={booth.sounds}
+              onClick={() => setBooth({ sounds: !booth.sounds }, "Sounds")}
+              className="flex items-center gap-3 justify-self-start text-sm font-semibold"
+              data-testid="sounds"
+            >
+              <span className="switch" aria-checked={booth.sounds} aria-hidden />
+              {booth.sounds ? <Volume2 className="h-4 w-4 text-ivory-faint" /> : <VolumeX className="h-4 w-4 text-ivory-faint" />}
+              {booth.sounds ? "On" : "Off"}
+            </button>
+          </Row>
+          <Row label="Pose ideas" hint="a step before posing">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={booth.poseIdeas}
+              onClick={() => setBooth({ poseIdeas: !booth.poseIdeas }, "Pose ideas")}
+              className="flex items-center gap-3 justify-self-start text-sm font-semibold"
+              data-testid="pose-ideas"
+            >
+              <span className="switch" aria-checked={booth.poseIdeas} aria-hidden />
+              <Sparkles className="h-4 w-4 text-ivory-faint" />
+              {booth.poseIdeas ? "Offered" : "Off"}
+            </button>
+          </Row>
+          <Row label="Copies" hint="per print, at the kiosk">
+            <Segmented<string>
+              value={String(booth.guestCopyLimit)}
+              options={Array.from({ length: GUEST_COPY_LIMIT_MAX + 1 }, (_, n): [string, string] => [String(n), n === 0 ? "Off" : String(n)])}
+              onChange={(v) => setBooth({ guestCopyLimit: Number(v) }, "Copies")}
+              testPrefix="copies"
+            />
+          </Row>
+          <Row label="QR code" hint="set in .env">
+            <QrLink link={snapshot.qr} />
+          </Row>
+          <Row label="Only offer" hint="skips the picker">
+            <select
+              className="field"
+              value={booth.lockedTemplateId ?? ""}
+              onChange={(e) => setBooth({ lockedTemplateId: e.target.value || null }, "Layout lock")}
+              data-testid="lock"
+            >
+              <option value="">Every active layout</option>
+              {templates
+                .filter((t) => t.active)
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} only
+                  </option>
+                ))}
+            </select>
+          </Row>
+        </Section>
+
+        <Section title="Looks" eyebrow="On the review screen">
+          <p className="text-xs text-ivory-soft">What a guest can pick for their photos. Offer one and nothing is asked.</p>
+          <FilterToggles offered={booth.filters} onChange={(filters) => setBooth({ filters }, "Filters")} />
+        </Section>
+
+        <Section title="Props" eyebrow="Before posing">
+          <p className="text-xs text-ivory-soft">
+            What the guests can wear, live while they pose and on the print. Switch them all off and nothing is asked. The iPad camera
+            finds the faces; with another camera there are no props.
+          </p>
+          <PropToggles offered={booth.props} onChange={(props) => setBooth({ props }, "Props")} />
+        </Section>
+
+        <Section title="Layouts" eyebrow="In the picker">
+          <ul className="space-y-3">
             {templates
-              .filter((t) => t.active)
+              .filter((t) => !t.deleted)
               .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} only
-                </option>
+                <li key={t.id} className="flex items-center gap-3" data-testid={`template-${t.id}`}>
+                  <Composite template={t} photos={samplePhotos(t.shotCount)} className="w-24 shrink-0 rounded-sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{t.name}</p>
+                    <p className="text-xs text-pretty text-ivory-faint">
+                      {t.shotCount} {t.shotCount === 1 ? "photo" : "photos"}
+                      {t.slots.length !== t.shotCount ? ` in ${t.slots.length} slots` : ""} · {t.orientation}
+                    </p>
+                    {t.warnings.length > 0 && <p className="mt-1 text-xs text-amber">{t.warnings.join(" ")}</p>}
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={t.active}
+                      onChange={(e) => run("Layout", () => patch(`/api/admin/templates/${t.id}`, { active: e.target.checked }))}
+                      className="h-5 w-5 accent-gold"
+                      data-testid={`template-active-${t.id}`}
+                    />
+                    On
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-danger"
+                    aria-label={`Delete ${t.name}`}
+                    onClick={() => {
+                      if (confirm(`Delete the layout "${t.name}"?`)) void run("Delete", () => fetch(`/api/admin/templates/${t.id}`, { method: "DELETE" }));
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
               ))}
-          </select>
-        </Row>
-      </Section>
-
-      <Section title="Looks" eyebrow="On the review screen">
-        <p className="text-xs text-ivory-soft">What a guest can pick for their photos. Offer one and nothing is asked.</p>
-        <FilterToggles offered={booth.filters} onChange={(filters) => setBooth({ filters }, "Filters")} />
-      </Section>
-
-      <Section title="Props" eyebrow="Before posing">
-        <p className="text-xs text-ivory-soft">
-          What the guests can wear, live while they pose and on the print. Switch them all off and nothing is asked. The iPad camera
-          finds the faces; with another camera there are no props.
-        </p>
-        <PropToggles offered={booth.props} onChange={(props) => setBooth({ props }, "Props")} />
-      </Section>
-
-      <Section title="Layouts" eyebrow="In the picker">
-        <ul className="space-y-3">
-          {templates
-            .filter((t) => !t.deleted)
-            .map((t) => (
-              <li key={t.id} className="flex items-center gap-3" data-testid={`template-${t.id}`}>
-                <Composite template={t} photos={samplePhotos(t.shotCount)} className="w-24 shrink-0 rounded-sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{t.name}</p>
-                  <p className="mono text-xs text-ivory-faint">
-                    {t.slots.length} {t.slots.length === 1 ? "slot" : "slots"}, {t.shotCount} {t.shotCount === 1 ? "shot" : "shots"}
-                  </p>
-                  <p className="mono text-xs text-ivory-faint">{t.orientation}</p>
-                  {t.warnings.length > 0 && <p className="mt-1 text-xs text-amber">{t.warnings.join(" ")}</p>}
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={t.active}
-                    onChange={(e) => run("Layout", () => patch(`/api/admin/templates/${t.id}`, { active: e.target.checked }))}
-                    className="h-5 w-5 accent-gold"
-                    data-testid={`template-active-${t.id}`}
-                  />
-                  On
-                </label>
-                <button
-                  type="button"
-                  className="btn btn-icon btn-danger"
-                  aria-label={`Delete ${t.name}`}
-                  onClick={() => {
-                    if (confirm(`Delete the layout "${t.name}"?`)) void run("Delete", () => fetch(`/api/admin/templates/${t.id}`, { method: "DELETE" }));
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </li>
-            ))}
-        </ul>
-        <UploadForm onDone={notify} />
-      </Section>
+          </ul>
+          <UploadForm onDone={notify} />
+        </Section>
+      </div>
 
       <button
         type="button"
-        className="btn mt-8 w-full"
+        className="btn mt-8 w-full xl:mx-auto xl:mt-3 xl:flex xl:max-w-sm"
         onClick={async () => {
           await fetch("/api/admin/login", { method: "DELETE" });
           router.push("/admin/login");

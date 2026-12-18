@@ -5,8 +5,8 @@ import { confirmTap, resetBooth, snapshot, waitForWorker } from "./helpers";
 const READING_SECONDS = 2;
 
 /**
- * The pose ideas: a step before posing offers one per photo, the
- * guests who take them start a longer countdown with each idea over the
+ * The pose ideas: a switch on the get-ready screen offers one per photo, the
+ * guests who turn it on start a longer countdown with each idea over the
  * viewfinder, and the plan is the session's from then on.
  */
 test.beforeEach(async ({ request }) => {
@@ -28,11 +28,17 @@ test("the guests take the ideas, and pose through them one photo at a time", asy
   await page.getByTestId(`layout-${layout.id}`).click();
 
   // One idea per photo, climbing from a classic to a wild one; "Other ideas" draws again.
-  const poses = page.getByTestId("poses");
-  await expect(poses).toBeVisible();
-  // The fake camera and no props: the picker, the ideas, the posing, the review.
-  await expect(poses.getByText("Step two of four")).toBeVisible();
-  await expect(poses.getByTestId("headcount")).toHaveCount(0);
+  const ready = page.getByTestId("ready");
+  await expect(ready).toBeVisible();
+  // The fake camera and no props: the picker, getting ready, the posing, the review, the QR.
+  await expect(ready.getByTestId("progress")).toHaveAttribute("aria-label", "Step 2 of 5");
+  // Off to start with: a group that knows what to do waits for nothing.
+  await expect(page.getByTestId("pose-ideas")).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByTestId("pose-plan")).toHaveCount(0);
+  await page.getByTestId("pose-ideas").click();
+  await expect(page.getByTestId("pose-ideas")).toHaveAttribute("aria-checked", "true");
+  // No face finder with the fake camera, so no count of the people in the frame.
+  await expect(ready.getByTestId("headcount")).not.toContainText("of you");
   const planned = async () => {
     const rows = page.getByTestId("pose-plan").locator("li");
     return rows.evaluateAll((els) => els.map((el) => ({ id: el.getAttribute("data-pose")!, title: el.querySelector(".display-italic")!.textContent! })));
@@ -50,8 +56,7 @@ test("the guests take the ideas, and pose through them one photo at a time", asy
   expect(drawn).toHaveLength(4);
 
   // Straight into the countdown (no props with the fake camera), with time to read.
-  await expect(page.getByTestId("poses-take")).toHaveText(/Start with ideas/);
-  await page.getByTestId("poses-take").click();
+  await page.getByTestId("start").click();
   const live = page.getByTestId("live");
   await expect(live).toBeVisible();
   const started = (await snapshot(request)).session!;
@@ -66,7 +71,7 @@ test("the guests take the ideas, and pose through them one photo at a time", asy
     await expect(page.getByTestId("hold-still")).toBeVisible({ timeout: 15_000 });
   }
   await expect(page.getByTestId("review")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId("review").getByText("Step four of four")).toBeVisible();
+  await expect(page.getByTestId("review").getByTestId("progress")).toHaveAttribute("aria-label", "Step 4 of 5");
   // A retake poses through the same ideas.
   await confirmTap(page, "retake");
   await expect(page.getByTestId("pose")).toHaveAttribute("data-pose", drawn[0]!.id);
@@ -78,8 +83,8 @@ test("the guests who know what to do start without, at the booth's own countdown
   await page.goto("/");
   await page.getByTestId("attract").click();
   await page.getByTestId(`layout-${layout.id}`).click();
-  await expect(page.getByTestId("poses-skip")).toHaveText(/Start without/);
-  await page.getByTestId("poses-skip").click();
+  await expect(page.getByTestId("pose-ideas")).toHaveAttribute("aria-checked", "false");
+  await page.getByTestId("start").click();
   await expect(page.getByTestId("live")).toBeVisible();
   await expect(page.getByTestId("pose")).toHaveCount(0);
   const started = (await snapshot(request)).session!;
@@ -96,7 +101,7 @@ test("a plan is refused when the booth offers none, or does not fit the layout",
   expect(short.status()).toBe(400);
   expect(((await short.json()) as { error: string }).error).toMatch(/takes 4 photos/);
 
-  // Switched off: the step is gone from the kiosk and the plan from the API.
+  // Switched off: with no props either, the get-ready screen is gone from the kiosk, and the plan from the API.
   await request.patch("/api/admin/booth", { data: { poseIdeas: false } });
   const refused = await request.post("/api/sessions", { data: { templateId: two.id, poses: ["smile", "peace", "wink", "jump"] } });
   expect(refused.status()).toBe(400);
@@ -104,5 +109,5 @@ test("a plan is refused when the booth offers none, or does not fit the layout",
   await page.getByTestId("attract").click();
   await page.getByTestId(`layout-${two.id}`).click();
   await expect(page.getByTestId("live")).toBeVisible();
-  await expect(page.getByTestId("poses")).toHaveCount(0);
+  await expect(page.getByTestId("ready")).toHaveCount(0);
 });

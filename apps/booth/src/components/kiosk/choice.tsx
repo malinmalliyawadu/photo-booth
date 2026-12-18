@@ -23,6 +23,7 @@ export function Choice({
   hint,
   icon,
   testId,
+  stack = false,
   onClick,
   children,
 }: {
@@ -32,6 +33,8 @@ export function Choice({
   hint?: string;
   icon?: React.ReactNode;
   testId: string;
+  /** In portrait, a tile (the swatch over the name, the check on its corner) for a row of them. */
+  stack?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -42,13 +45,23 @@ export function Choice({
       aria-checked={selected}
       onClick={onClick}
       data-testid={testId}
-      className={`flex min-h-[4.6rem] w-full shrink-0 items-center gap-4 rounded-xl px-3 py-2 text-left transition-[background,transform] duration-150 active:scale-[0.985] ${
+      className={`relative flex min-h-[4.6rem] w-full shrink-0 items-center gap-4 rounded-xl px-3 py-2 text-left transition-[background,transform] duration-150 active:scale-[0.985] ${
         selected ? "bg-gold-tint shadow-[inset_0_0_0_1px_var(--color-gold)]" : "active:bg-velvet-lifted"
-      }`}
+      } ${stack ? "portrait:min-h-0 portrait:min-w-0 portrait:flex-col portrait:gap-1.5 portrait:p-1.5 portrait:text-center" : ""}`}
     >
-      <div className="relative h-14 w-[4.75rem] shrink-0 overflow-hidden rounded-md bg-velvet-lifted shadow-[0_8px_20px_-8px_rgba(0,0,0,0.8)]">{children}</div>
-      <span className="min-w-0 flex-1">
-        <span className={`flex items-center gap-2 text-xl font-semibold ${selected ? "text-ivory" : "text-ivory-soft"}`}>
+      <div
+        className={`relative h-14 w-[4.75rem] shrink-0 overflow-hidden rounded-md bg-velvet-lifted shadow-[0_8px_20px_-8px_rgba(0,0,0,0.8)] ${
+          stack ? "portrait:aspect-[4.75/3.5] portrait:h-auto portrait:w-full" : ""
+        }`}
+      >
+        {children}
+      </div>
+      <span className={`min-w-0 flex-1 ${stack ? "portrait:w-full portrait:flex-none" : ""}`}>
+        <span
+          className={`flex items-center gap-2 text-xl font-semibold ${selected ? "text-ivory" : "text-ivory-soft"} ${
+            stack ? "portrait:block portrait:truncate portrait:px-0.5 portrait:text-[0.95rem] portrait:leading-tight" : ""
+          }`}
+        >
           {icon}
           {label}
         </span>
@@ -58,10 +71,10 @@ export function Choice({
         <span
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
             selected ? "bg-gold text-velvet" : "ring-1 ring-ivory/30"
-          }`}
+          } ${stack ? `portrait:absolute portrait:top-3 portrait:right-3 portrait:h-6 portrait:w-6 ${selected ? "" : "portrait:hidden"}` : ""}`}
           aria-hidden
         >
-          {selected && <Check className="h-5 w-5" strokeWidth={3} />}
+          {selected && <Check className={`h-5 w-5 ${stack ? "portrait:h-4 portrait:w-4" : ""}`} strokeWidth={3} />}
         </span>
       ) : (
         <span className="switch" aria-checked={selected} aria-hidden />
@@ -109,7 +122,7 @@ export function PropTile({
       }`}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md bg-velvet-lifted shadow-[0_8px_20px_-8px_rgba(0,0,0,0.8)]">{children}</div>
-      <span className={`truncate px-0.5 text-center text-[0.95rem] leading-tight font-semibold ${selected ? "text-ivory" : "text-ivory-soft"}`}>{label}</span>
+      <span className={`line-clamp-2 px-0.5 text-center text-[0.95rem] leading-tight font-semibold text-balance ${selected ? "text-ivory" : "text-ivory-soft"}`}>{label}</span>
     </button>
   );
 }

@@ -25,11 +25,11 @@ import {
   LiveScreen,
   PausedScreen,
   PickerScreen,
-  PosesScreen,
-  PropsScreen,
+  ReadyScreen,
   ReviewScreen,
 } from "./screens";
 import { useFaceFinder } from "./face-finder";
+import type { Progress } from "./progress";
 import { useSounds } from "./sounds";
 import { useIdle } from "./use-idle";
 import { useIpadCamera } from "./use-ipad-camera";
@@ -37,18 +37,15 @@ import { useIpadCamera } from "./use-ipad-camera";
 /**
  * The guest-facing screen. Which screen shows is a function of the
  * snapshot; the only local state is where a guest has gone from the
- * attract loop (the layout picker, the pose ideas and the props for the
- * layout they picked, or the evening's prints for a copy), what they
- * chose on the way, and the last session this screen was following, so
+ * attract loop (the layout picker, the get-ready screen for the layout
+ * they picked, or the evening's prints for a copy), and the last session this screen was following, so
  * a failure can be explained before the loop comes back.
  */
 export function Kiosk({ initial }: { initial: Snapshot }) {
   const { snapshot, connected } = useSnapshot(initial);
-  const [away, setAway] = useState<"picker" | "poses" | "props" | "copies" | null>(null);
+  const [away, setAway] = useState<"picker" | "ready" | "copies" | null>(null);
   /** The layout the guests are getting ready for, before the session starts. */
   const [trying, setTrying] = useState<string | null>(null);
-  /** The pose ideas they took on the way to the props, or none. */
-  const [ideas, setIdeas] = useState<PoseId[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [followed, setFollowed] = useState<string | null>(null);
@@ -63,7 +60,11 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   const { finder, status: finderStatus } = useFaceFinder(booth.cameraMode === "ipad");
   const askProps = booth.cameraMode === "ipad" && needsPropChoice(booth.props) && finderStatus !== "error";
   const askPoses = booth.poseIdeas;
-  const steps = 3 + (askPoses ? 1 : 0) + (askProps ? 1 : 0);
+  // The screens this visit shows, for the film-frame progress: no picker
+  // when the attendant locked a layout, no get-ready screen with nothing
+  // to try on or take.
+  const stages = [...(booth.lockedTemplateId ? [] : ["layout"]), ...(askPoses || askProps ? ["ready"] : []), "photos", "review", "done"];
+  const progress = (stage: string): Progress => ({ at: stages.indexOf(stage) + 1, of: stages.length });
   const sounds = useSounds(booth.sounds);
 
   // Remember which session this screen is on. When it leaves the active
@@ -72,6 +73,18 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
     setFollowed(session.id);
     setAway(null);
   }
+  // The review opens on the print alone only when this screen watched the
+  // photos being taken: a reload on the review goes straight to the choices.
+  const [phaseSeen, setPhaseSeen] = useState<string | null>(null);
+  const [revealOf, setRevealOf] = useState<string | null>(null);
+  const phaseKey = session ? `${session.id}:${session.phase}` : null;
+  if (phaseKey !== phaseSeen) {
+    const posing = phaseSeen === `${session?.id}:countdown` || phaseSeen === `${session?.id}:capturing`;
+    if (session?.phase === "review" && posing) setRevealOf(`${session.id}:${session.timeoutAt}`);
+    setPhaseSeen(phaseKey);
+  }
+  const reveal = !!session && revealOf === `${session.id}:${session.timeoutAt}`;
+
   // A guest who walks away from the picker, the props or the prints leaves the mirror for the next one.
   const backToAttract = useCallback(() => setAway(null), []);
   useIdle(away !== null && !session, KIOSK_IDLE_MS, backToAttract);
@@ -100,26 +113,15 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   );
   const dismissEnded = useCallback(() => setDismissed(followed), [followed]);
 
-  // A layout picked: on to the pose ideas, the props, or straight into the countdown.
+  // A layout picked: on to get ready, or straight into the countdown with nothing to try.
   const pick = useCallback(
     (templateId: string) => {
-      setIdeas(null);
       if (askPoses || askProps) {
         setTrying(templateId);
-        setAway(askPoses ? "poses" : "props");
+        setAway("ready");
       } else void start(templateId);
     },
     [askPoses, askProps, start],
-  );
-
-  // The ideas taken or declined: on to the props, or into the countdown with them.
-  const choosePoses = useCallback(
-    (poses: PoseId[] | null) => {
-      setIdeas(poses);
-      if (askProps) setAway("props");
-      else if (trying) void start(trying, undefined, poses);
-    },
-    [askProps, start, trying],
   );
 
   // The attendant locked one layout: the first tap skips the picker.
@@ -128,17 +130,11 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
     else setAway("picker");
   }, [booth.lockedTemplateId, pick]);
 
-  // Back from the pose ideas: to the picker, or past it when the layout is locked.
-  const backFromPoses = useCallback(() => {
+  // Back from getting ready: to the picker, or past it when the layout is locked.
+  const backFromReady = useCallback(() => {
     setError(null);
     setAway(booth.lockedTemplateId ? null : "picker");
   }, [booth.lockedTemplateId]);
-
-  // Back from the props: to the pose ideas when they were asked, else as above.
-  const backFromProps = useCallback(() => {
-    setError(null);
-    setAway(askPoses ? "poses" : booth.lockedTemplateId ? null : "picker");
-  }, [askPoses, booth.lockedTemplateId]);
 
   const active = templates.filter((t) => t.active && (!booth.lockedTemplateId || t.id === booth.lockedTemplateId));
   const template = session ? templates.find((t) => t.id === session.templateId) : undefined;
@@ -182,35 +178,23 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   } else if (ended) {
     screen = <EndedScreen photosSafe={ended.photosSafe} onDismiss={dismissEnded} />;
   } else if (!session || !template) {
-    const trial = (away === "poses" && askPoses) || (away === "props" && askProps) ? active.find((t) => t.id === trying) : undefined;
-    screen =
-      trial && away === "poses" ? (
-        <PosesScreen
+    const trial = away === "ready" && (askPoses || askProps) ? active.find((t) => t.id === trying) : undefined;
+    screen = trial ? (
+        <ReadyScreen
           template={trial}
           cameraMode={booth.cameraMode}
           camera={camera}
           finder={finder}
-          step={{ n: 2, of: steps }}
-          next={askProps ? "props" : "countdown"}
+          props={askProps ? booth.props : null}
+          poseIdeas={askPoses}
+          progress={progress("ready")}
           busy={busy}
           error={error}
-          onChoose={choosePoses}
-          onBack={backFromPoses}
-        />
-      ) : trial ? (
-        <PropsScreen
-          template={trial}
-          offered={booth.props}
-          camera={camera}
-          finder={finder}
-          step={{ n: askPoses ? 3 : 2, of: steps }}
-          busy={busy}
-          error={error}
-          onStart={(prop) => start(trial.id, prop, ideas)}
-          onBack={backFromProps}
+          onStart={(prop, poses) => start(trial.id, prop, poses)}
+          onBack={backFromReady}
         />
       ) : away === "picker" ? (
-        <PickerScreen templates={active} step={{ n: 1, of: steps }} busy={busy} error={error} onPick={pick} onBack={backToAttract} />
+        <PickerScreen templates={active} progress={progress("layout")} busy={busy} error={error} onPick={pick} onBack={backToAttract} />
       ) : away === "copies" ? (
         <CopiesScreen templates={templates} booth={copyBooth} onClose={backToAttract} />
       ) : (
@@ -251,14 +235,15 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
             template={template}
             filters={booth.filters}
             props={booth.props}
-            step={{ n: steps, of: steps }}
+            progress={progress("review")}
+            reveal={reveal}
             sounds={sounds}
             busy={busy}
             onFilter={(filter: FilterId) => command(url("filter"), { filter })}
             onProp={(prop: PropId) => command(url("prop"), { prop })}
             onMirror={(mirrored: boolean) => command(url("mirror"), { mirrored })}
             onAccept={() => command(url("accept"))}
-            onRetake={() => command(url("retake"))}
+            onRetake={(shot?: number) => command(url("retake"), shot === undefined ? undefined : { shot })}
             onCancel={() => command(url("cancel"))}
             onStay={() => stay(session.id)}
           />
@@ -270,6 +255,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
             session={session}
             template={template}
             link={snapshot.qr.kind === "on" ? sessionLink(snapshot.qr.template, session.id) : null}
+            progress={progress("done")}
             sounds={sounds}
             busy={busy}
             onDone={() => command(url("finish"))}

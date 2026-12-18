@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { Check, Printer, QrCode as QrIcon } from "lucide-react";
 import type { SessionView, TemplateSummary } from "@booth/db";
 import { Grain, Spotlight } from "@/components/chrome";
-import { Composite, sessionPhotos } from "@/components/composite";
+import { Composite, printRatio, sessionPhotos } from "@/components/composite";
 import { Spinner, StillThere } from "../guards";
+import { FilmProgress, type Progress } from "../progress";
 import { QrCode } from "../qr-code";
 import type { Sounds } from "../sounds";
 
@@ -19,6 +20,7 @@ export function DeliverScreen({
   session,
   template,
   link,
+  progress,
   sounds,
   onDone,
   onStay,
@@ -28,6 +30,7 @@ export function DeliverScreen({
   template: TemplateSummary;
   /** The session's page on the gallery, which the QR encodes; null when the booth has none. */
   link: string | null;
+  progress: Progress;
   sounds: Sounds;
   onDone: () => void;
   /** A tap in the last stretch before the screen closes: more time to scan. */
@@ -45,12 +48,24 @@ export function DeliverScreen({
     <div className="relative flex h-dvh flex-col overflow-hidden px-12 pt-safe-8 pb-safe-8" data-testid="deliver">
       <Spotlight />
       <Grain />
-      <header className="relative animate-rise">
-        <p className="eyebrow">All done</p>
-        <h1 className="display mt-3 text-[clamp(2.75rem,6vw,4.5rem)]">That&apos;s a keeper</h1>
+      <header className="relative flex items-center justify-between gap-6">
+        <h1 className="display animate-rise text-[clamp(2.75rem,6vw,4.5rem)]">That&apos;s a keeper</h1>
+        <FilmProgress progress={progress} />
       </header>
-      <div className={`relative my-6 grid min-h-0 flex-1 items-center gap-10 ${link ? "grid-cols-[1.3fr_1fr]" : "grid-rows-[minmax(0,1fr)_auto] justify-items-center"}`}>
-        <div className={`h-full min-h-0 animate-rise ${link ? "" : "w-full max-w-4xl"}`}>
+      {/*
+        With a QR: the print beside its tag, or over it in portrait.
+        Without: the print with its line under it, the two kept together
+        in the middle, however tall the screen.
+      */}
+      <div
+        className={`relative my-6 min-h-0 flex-1 ${
+          link ? "grid grid-rows-[minmax(0,1fr)_auto] items-center gap-8 landscape:grid-cols-[1.3fr_1fr] landscape:grid-rows-1 landscape:gap-10" : "flex flex-col items-center justify-center gap-6"
+        }`}
+      >
+        <div
+          className={`min-h-0 animate-rise ${link ? "h-full" : "w-full max-w-4xl shrink"}`}
+          style={link ? undefined : { aspectRatio: `${printRatio(template, true)}` }}
+        >
           <Composite
             template={template}
             photos={sessionPhotos(session.shots)}

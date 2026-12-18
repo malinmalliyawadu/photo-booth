@@ -84,10 +84,13 @@ export function StillThere({
   session,
   message,
   onStay,
+  idle = null,
 }: {
   session: SessionView;
   message: (seconds: number) => string;
   onStay: () => void;
+  /** What sits in its place until the warning: the warning outranks it. */
+  idle?: React.ReactNode;
 }) {
   const now = useClock(session.timeoutAt);
   const left = now ? timeoutWarning(session, now) : null;
@@ -103,7 +106,7 @@ export function StillThere({
     window.addEventListener("pointerdown", stay);
     return () => window.removeEventListener("pointerdown", stay);
   }, [warning, session.timeoutAt, onStay]);
-  if (!warning || !now || !session.timeoutAt) return null;
+  if (!warning || !now || !session.timeoutAt) return <>{idle}</>;
   const share = Math.max(0, Math.min(1, (new Date(session.timeoutAt).getTime() - now.getTime()) / TIMEOUT_WARNING_MS));
   return (
     <>

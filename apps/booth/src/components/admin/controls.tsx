@@ -2,9 +2,21 @@
 
 import { Minus, Plus } from "lucide-react";
 
-export function Section({ title, eyebrow, children, testId }: { title: string; eyebrow?: string; children: React.ReactNode; testId?: string }) {
+export function Section({
+  title,
+  eyebrow,
+  children,
+  testId,
+  className = "",
+}: {
+  title: string;
+  eyebrow?: string;
+  children: React.ReactNode;
+  testId?: string;
+  className?: string;
+}) {
   return (
-    <section className="card mt-5 p-4" data-testid={testId}>
+    <section className={`card mt-5 p-4 ${className}`} data-testid={testId}>
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <h2 className="display text-2xl">{title}</h2>
         {eyebrow && <span className="eyebrow eyebrow-dim">{eyebrow}</span>}
