@@ -61,7 +61,7 @@ export function PickerScreen({
             <div className="flex items-baseline gap-3">
               <span className="display text-3xl text-gold">{String(i + 1).padStart(2, "0")}</span>
               <span className="display min-w-0 flex-1 truncate text-2xl">{t.name}</span>
-              <span className="mono text-sm text-ivory-faint">
+              <span className="text-lg text-ivory-faint tabular-nums">
                 {t.shotCount} {t.shotCount === 1 ? "photo" : "photos"}
               </span>
             </div>

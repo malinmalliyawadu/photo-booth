@@ -23,7 +23,7 @@ export function SessionsTab() {
           <SessionRow key={s.id} s={s} templates={templates} onAction={run} />
         ))}
       </div>
-      {count === 0 && <p className="text-sm text-ivory-soft">Nothing yet. The first guest&apos;s print lands here.</p>}
+      {count === 0 && <p className="text-sm text-ivory-soft">Nothing yet. The first guest’s print lands here.</p>}
     </Section>
   );
 }
@@ -48,9 +48,9 @@ function SessionRow({
       data-testid={`session-${s.id}`}
     >
       {template && s.shots.length > 0 ? (
-        <Composite template={template} photos={sessionPhotos(s.shots)} composed={s.thumbUrl} filter={s.filter} prop={s.prop} mirrored={s.mirrored} className="w-24 shrink-0 self-start rounded-sm" />
+        <Composite template={template} photos={sessionPhotos(s.shots)} composed={s.thumbUrl} filter={s.filter} prop={s.prop} mirrored={s.mirrored} className="w-20 shrink-0 self-start rounded-sm" />
       ) : (
-        <div className="flex h-16 w-24 shrink-0 items-center justify-center rounded-sm bg-velvet text-ivory-faint">
+        <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-sm bg-velvet text-ivory-faint">
           <Camera className="h-5 w-5" />
         </div>
       )}
@@ -78,7 +78,8 @@ function SessionRow({
             .join(" · ")}
         </p>
         {s.phase === "failed" && s.reason && <p className="mt-0.5 text-xs text-claret">{s.reason}</p>}
-        <div className="mt-2 flex items-center gap-2">
+        {/* Wraps rather than running past the card on a narrow phone; Delete keeps to the right either way. */}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           {!live && complete && (
             <>
               <button

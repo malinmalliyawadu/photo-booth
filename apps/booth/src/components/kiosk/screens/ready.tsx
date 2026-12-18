@@ -109,7 +109,7 @@ export function ReadyScreen({
           {poseIdeas && ideas && (
             <div className="shrink-0 border-t border-ivory/10 px-4 pt-3 pb-4">
               <div className="mb-3 flex items-center justify-between gap-4 pl-1">
-                <p className="text-base text-ivory-soft" data-testid="headcount">
+                <p className="text-lg text-ivory-soft" data-testid="headcount">
                   {counting && people > 0 && <span className="text-gold">{people === 1 ? "Just you" : `${people} of you`} · </span>}
                   {template.shotCount === 1 ? "An idea for your photo" : "One idea per photo"}
                 </p>
@@ -121,20 +121,33 @@ export function ReadyScreen({
                 {plan.poses.map((id, i) => {
                   const pose = poseById(id);
                   const alone = plan.poses.length === 1;
+                  // Four ideas share the row, so a card that is narrow (portrait, or beside the props) puts its figure over the title, giving the words the card's whole width.
+                  const stacked = alone
+                    ? { card: "", title: "" }
+                    : props
+                      ? {
+                          card: "portrait:flex-col portrait:gap-1.5 portrait:px-2 portrait:pt-2.5 portrait:pb-3 portrait:text-center landscape:flex-col landscape:gap-1.5 landscape:px-2 landscape:pt-2.5 landscape:pb-3 landscape:text-center",
+                          title: "portrait:block landscape:block",
+                        }
+                      : { card: "portrait:flex-col portrait:gap-1.5 portrait:px-2 portrait:pt-2.5 portrait:pb-3 portrait:text-center", title: "portrait:block" };
                   return (
                     <li
                       key={`${i}-${id}`}
-                      className={`flex min-w-0 flex-1 animate-rise items-center gap-3 rounded-xl bg-velvet-lifted py-2 pr-3 pl-2 ${
-                        alone || !props ? "" : "landscape:flex-col landscape:gap-1.5 landscape:px-2 landscape:pt-2.5 landscape:pb-3 landscape:text-center"
-                      }`}
+                      className={`flex min-w-0 flex-1 animate-rise items-center gap-3 rounded-xl bg-velvet-lifted py-2 pr-3 pl-2 ${stacked.card}`}
                       style={{ animationDelay: `${i * 60}ms` }}
                       data-testid={`pose-idea-${i + 1}`}
                       data-pose={id}
                     >
                       <img src={poseImageUrl(id)} alt="" className={`shrink-0 ${alone ? "h-16 w-16" : "h-12 w-12"}`} draggable={false} />
                       <span className="min-w-0">
-                        {!alone && <span className="display block text-base leading-none text-gold">{i + 1}</span>}
-                        <span className={`display-italic block leading-[1.1] text-balance ${alone ? "text-2xl" : "mt-1 text-[1.15rem]"}`}>{pose.title}</span>
+                        {/*
+                          Numbered the way the picker numbers its layouts: the photo it is for, in gold, then the idea.
+                          Beside the figure the numeral hangs, so a second line keeps under the title; under it, the two run on as one centred line.
+                        */}
+                        <span className={`flex items-baseline leading-[1.1] text-balance ${alone ? "text-2xl" : "text-xl"} ${stacked.title}`}>
+                          {!alone && <span className="display me-1.5 text-gold">{i + 1}</span>}
+                          <span className="display-italic min-w-0">{pose.title}</span>
+                        </span>
                         {alone && <span className="mt-1 block text-base text-ivory-soft">{pose.hint}</span>}
                       </span>
                     </li>

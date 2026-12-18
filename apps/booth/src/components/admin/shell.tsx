@@ -85,10 +85,7 @@ export function AdminShell({ initial, children }: { initial: Snapshot; children:
 
         <div className="relative mx-auto w-full max-w-xl px-4 pt-safe-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:max-w-2xl md:px-10 md:pb-16 xl:max-w-6xl">
           <header className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="eyebrow md:hidden">Booth admin</p>
-              <h1 className="display mt-1 truncate text-3xl md:text-4xl">{snapshot.booth.eventName}</h1>
-            </div>
+            <h1 className="display min-w-0 truncate pt-1 text-3xl md:text-4xl">{snapshot.booth.eventName}</h1>
             <span className={`pill mt-1 ${connected ? "pill-ok" : "pill-warn"}`} data-testid="connection">
               <span className={`h-2 w-2 rounded-full ${connected ? "bg-sage" : "bg-amber"} ${connected ? "" : "animate-breathe"}`} />
               {connected ? "Live" : "Reconnecting"}
@@ -135,7 +132,7 @@ function Tab({ href, label, icon: Icon, active, bar = false }: (typeof TABS)[num
       aria-current={active ? "page" : undefined}
       className={
         bar
-          ? `flex min-h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold tracking-wide ${active ? "text-gold" : "text-ivory-faint"}`
+          ? `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold tracking-wide ${active ? "text-gold" : "text-ivory-faint"}`
           : `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${active ? "bg-gold-tint text-gold" : "text-ivory-soft active:bg-velvet-lifted"}`
       }
     >

@@ -34,10 +34,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
       <form onSubmit={submit} className="card card-gold relative w-full max-w-sm space-y-6 p-7 animate-rise">
         <div className="flex items-center gap-4">
           <Aperture className="h-10 w-10 text-gold" />
-          <div>
-            <p className="eyebrow">Attendant</p>
-            <h1 className="display mt-1 text-3xl">Booth admin</h1>
-          </div>
+          <h1 className="display text-3xl">Booth admin</h1>
         </div>
         {!configured ? (
           <p className="rounded-xl bg-amber-tint px-4 py-3 text-sm text-amber">

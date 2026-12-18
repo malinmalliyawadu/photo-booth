@@ -68,7 +68,7 @@ describe("printerHealth", () => {
     expect(printerHealth(queue(), wifi("present", ["none"]), "SELPHY")).toEqual({ status: "ok", detail: "Ready (on Wi-Fi)" });
     expect(printerHealth(queue(), wifi("absent"), "SELPHY")).toEqual({
       status: "error",
-      detail: "Not answering on Wi-Fi: check that the printer is switched on and on the booth's Wi-Fi",
+      detail: "Not answering on Wi-Fi: check that the printer is switched on and on the booth’s Wi-Fi",
     });
     // Idle, CUPS knows nothing of the paper; the printer does.
     expect(printerHealth(queue(), wifi("present", ["media-empty-error"]), "SELPHY")).toMatchObject({ status: "error", detail: "Out of paper: refill the paper tray" });

@@ -363,9 +363,17 @@ The gilded darkroom: velvet black with an aubergine cast, ivory type,
 and champagne gold as the one accent, for a dim venue where the screen
 is the brightest thing in the room. Bodoni Moda carries every big word
 (the event name, the countdown numeral, the titles), Instrument Sans
-the controls, Geist Mono the IDs and counts; all three are variable
-font files in `apps/booth/src/assets/fonts`, so the build fetches
-nothing. The tokens are the `@theme` block, the shared pieces are
+the controls and the sentences, Geist Mono the attendant's data (session
+numbers, timestamps, a stepper's count); a time or a count a guest reads
+on the kiosk is Instrument Sans in tabular figures, because the mono
+there reads as a terminal, not an invitation. All three are variable
+WOFF2 files in `apps/booth/src/assets/fonts`, so the build fetches
+nothing, and each face states its weight range (`app/layout.tsx`)
+rather than leaving the browser to infer it. The kiosk
+is read from a step back in the dark, so its type runs a size up from
+admin's and nothing a guest reads is under 1rem; there are no kicker
+labels over headings, and a guest-facing apostrophe is a real one (’).
+The tokens are the `@theme` block, the shared pieces are
 classes there (`.tap`, `.btn`, `.card`, `.pill`, `.mat`, `.corner`) and
 `components/chrome.tsx` (the grain, the lamp, the invitation frame,
 the film corners, the aperture mark). `Composite` takes `mat` to show a

@@ -51,7 +51,7 @@ export async function ingestTemplate(input: {
 
   const warnings = [...detected.warnings];
   if (input.sidecar?.texts?.length) {
-    warnings.push("The sidecar's text fields are not drawn yet: put the words in the design itself");
+    warnings.push("The sidecar’s text fields are not drawn yet: put the words in the design itself");
   }
   const expected = [PRINT_PX, { width: PRINT_PX.height, height: PRINT_PX.width }];
   if (!expected.some((e) => e.width === width && e.height === height)) {

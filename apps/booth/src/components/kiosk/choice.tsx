@@ -59,13 +59,13 @@ export function Choice({
       <span className={`min-w-0 flex-1 ${stack ? "portrait:w-full portrait:flex-none" : ""}`}>
         <span
           className={`flex items-center gap-2 text-xl font-semibold ${selected ? "text-ivory" : "text-ivory-soft"} ${
-            stack ? "portrait:block portrait:truncate portrait:px-0.5 portrait:text-[0.95rem] portrait:leading-tight" : ""
+            stack ? "portrait:block portrait:truncate portrait:px-0.5 portrait:text-base portrait:leading-tight" : ""
           }`}
         >
           {icon}
           {label}
         </span>
-        {hint && <span className="mt-0.5 block text-sm text-ivory-faint">{hint}</span>}
+        {hint && <span className="mt-0.5 block text-base text-ivory-faint">{hint}</span>}
       </span>
       {role === "radio" ? (
         <span
@@ -122,7 +122,7 @@ export function PropTile({
       }`}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md bg-velvet-lifted shadow-[0_8px_20px_-8px_rgba(0,0,0,0.8)]">{children}</div>
-      <span className={`line-clamp-2 px-0.5 text-center text-[0.95rem] leading-tight font-semibold text-balance ${selected ? "text-ivory" : "text-ivory-soft"}`}>{label}</span>
+      <span className={`line-clamp-2 px-0.5 text-center text-base leading-tight font-semibold text-balance ${selected ? "text-ivory" : "text-ivory-soft"}`}>{label}</span>
     </button>
   );
 }

@@ -71,7 +71,6 @@ export function Slideshow({ initial }: { initial: Snapshot }) {
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 text-center">
-          <p className="eyebrow">{snapshot.booth.eventName}</p>
           <p className="display-italic text-[clamp(3rem,7vw,6.5rem)]">The first print lands here</p>
         </div>
       )}
@@ -93,7 +92,7 @@ function Caption({ session, newest }: { session: Snapshot["recent"][number]; new
   const fresh = newest && shownAt - Date.parse(session.createdAt) < FRESH_MS;
   return (
     <div className="flex items-center gap-4">
-      {fresh && <span className="pill pill-gold animate-breathe text-sm">Just taken</span>}
+      {fresh && <span className="pill pill-gold animate-breathe px-[0.9em] py-[0.3em] text-[clamp(0.9rem,1.4vw,1.2rem)]">Just taken</span>}
       <p className="mono text-[clamp(0.9rem,1.4vw,1.2rem)] text-ivory-soft">
         {sessionNumber(session.number)} <span className="text-ivory-faint">
           · {/* In the screen's own time zone, which the server (Coolify's is UTC) need not share. */}
