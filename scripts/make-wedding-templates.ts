@@ -22,17 +22,15 @@
  * A changed PNG reaches fresh databases only (see the README): bump the
  * file's number or name when redrawing one the booth already loaded.
  */
-import { readFileSync } from "node:fs";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import * as fontkit from "fontkit";
 import sharp, { type OverlayOptions } from "sharp";
 import { detectSlots, type Rgba } from "../packages/core/src/template";
+import { GARAMOND_ITALIC, MARCELLUS, capHeight, line, n2, type Run } from "./outlines";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const TEMPLATES = path.join(ROOT, "templates");
-const FONTS = path.join(import.meta.dirname, "fonts");
 const PLANNER = process.env.WEDDING_PLANNER_DIR ?? path.join(os.homedir(), "Projects/wedding-planner");
 const FLORALS = path.join(PLANNER, "src/assets/florals");
 
@@ -61,93 +59,19 @@ const DATE = "20 · 03 · 2027";
 const VENUE = "Pencarrow Lodge";
 
 type Rect = { x: number; y: number; w: number; h: number };
-const n2 = (n: number) => n.toFixed(2);
 
 // ---------------------------------------------------------------------------
 // Type, as outlines
 // ---------------------------------------------------------------------------
 
-/** Parsed with `create`, which fontkit declares for every platform (its `openSync` is typed for Node resolution only). */
-function openFont(file: string): fontkit.Font {
-  const font = fontkit.create(readFileSync(path.join(FONTS, file)));
-  if (!("layout" in font)) throw new Error(`${file} is a collection, not one font`);
-  return font;
-}
-
-const MARCELLUS = openFont("Marcellus-Regular.ttf");
-const GARAMOND_ITALIC = openFont("EBGaramond-Italic-latin.woff2");
-
-type Run = {
-  font: fontkit.Font;
-  text: string;
-  size: number;
-  fill: string;
-  /** Letter-spacing in ems, between glyphs only (never after the last). */
-  tracking?: number;
-};
-
-type SetRun = {
-  svg: string;
-  width: number;
-  /** Ink above and below the baseline, in pixels: cap height for caps, the glyphs' own bounds otherwise. */
-  above: number;
-  below: number;
-};
-
-/** Lays one run out with the font's own kerning, as paths starting at x = 0 on the baseline. */
-function setRun(run: Run): SetRun {
-  const scale = run.size / run.font.unitsPerEm;
-  const tracking = (run.tracking ?? 0) * run.size;
-  const laid = run.font.layout(run.text);
-  let x = 0;
-  let above = 0;
-  let below = 0;
-  const paths: string[] = [];
-  laid.glyphs.forEach((glyph, i) => {
-    const pos = laid.positions[i]!;
-    const d = glyph.path.toSVG();
-    if (d) {
-      const gx = x + pos.xOffset * scale;
-      const gy = -pos.yOffset * scale;
-      paths.push(`<path transform="translate(${n2(gx)} ${n2(gy)}) scale(${scale} ${-scale})" d="${d}"/>`);
-      above = Math.max(above, glyph.bbox.maxY * scale);
-      below = Math.max(below, -glyph.bbox.minY * scale);
-    }
-    x += pos.xAdvance * scale;
-    if (i < laid.glyphs.length - 1) x += tracking;
-  });
-  return { svg: `<g fill="${run.fill}">${paths.join("")}</g>`, width: x, above, below };
-}
-
-type Line = { svg: string; width: number; left: number; above: number; below: number };
-
-/**
- * Sets runs side by side on one baseline, `gap` pixels apart, anchored
- * at x like SVG's text-anchor. The ampersand between the names is the
- * reason for runs: an engraver takes it from a different fount.
- */
-function line(runs: Run[], x: number, baseline: number, anchor: "start" | "middle" | "end" = "middle", gap = 0): Line {
-  const set = runs.map(setRun);
-  const width = set.reduce((sum, r) => sum + r.width, 0) + gap * (set.length - 1);
-  const left = anchor === "start" ? x : anchor === "middle" ? x - width / 2 : x - width;
-  let cursor = left;
-  const parts = set.map((r) => {
-    const part = `<g transform="translate(${n2(cursor)} ${n2(baseline)})">${r.svg}</g>`;
-    cursor += r.width + gap;
-    return part;
-  });
-  return {
-    svg: parts.join(""),
-    width,
-    left,
-    above: Math.max(...set.map((r) => r.above)),
-    below: Math.max(...set.map((r) => r.below)),
-  };
-}
-
 const caps = (text: string, size: number, fill = INK, tracking = 0.12): Run => ({ font: MARCELLUS, text, size, fill, tracking });
 const ampersand = (size: number): Run => ({ font: GARAMOND_ITALIC, text: "&", size, fill: BRASS });
 const italic = (text: string, size: number, fill = INK_SOFT): Run => ({ font: GARAMOND_ITALIC, text, size, fill });
+
+/** RU & MALIN on one line: the ampersand stands as far off each name as the other, a little under half a capital's height. */
+function names(size: number, ampSize: number): { runs: Run[]; gap: number } {
+  return { runs: [caps(NAMES.a, size), ampersand(ampSize), caps(NAMES.b, size)], gap: 0.42 * capHeight(MARCELLUS, size) };
+}
 
 // ---------------------------------------------------------------------------
 // The invitation's drawn ornament
@@ -240,12 +164,15 @@ function rings(weight = 1.25): string {
 
 /*
  * The wax seal, from the wedding planner's `wax-seal.tsx`: a blot that
- * squeezed out further on one side, a die pressed off-centre, and the
- * lighting inverted between the dome and the recess so it reads as wax
- * and not a sticker. Unbroken here: on the invitation it is broken
- * open, and this is the one the couple kept.
+ * squeezed out further on one side and a die pressed off-centre, with
+ * the couple's initials struck in. On the invitation it is lit as an
+ * object, sheen and cast shadow and all, because it is one there; on a
+ * card it is printed, and a printed seal that casts a shadow on its own
+ * card is a sticker. So it is drawn as print carries it: the blot, a
+ * quieter pressed centre, the lip the die left, the initials flat.
  */
 const SEAL_RADII = [1.0, 0.94, 1.05, 0.92, 1.04, 0.97, 1.07, 0.93, 1.0, 1.06, 0.95, 1.02].map((f) => f * 76);
+const WAX_PRESSED = "#62303a";
 
 function blotPath(scale = 1): string {
   const count = SEAL_RADII.length;
@@ -269,38 +196,16 @@ function blotPath(scale = 1): string {
   return `${d} Z`;
 }
 
-/** The seal centred on (cx, cy), `size` pixels across its 200-unit box. Ids must be unique per document. */
-function waxSeal(cx: number, cy: number, size: number, id: string): string {
-  const blot = blotPath();
+/** The seal centred on (cx, cy), `size` pixels across its 200-unit box. */
+function waxSeal(cx: number, cy: number, size: number): string {
   const die = blotPath(0.76);
-  // The initials tucked into each other, as on the invitation: -9 units of letter-spacing at 60.
-  const monogram = (fill: string, dx: number, dy: number) => {
-    const set = line([{ font: MARCELLUS, text: `${NAMES.a[0]}${NAMES.b[0]}`, size: 60, fill, tracking: -9 / 60 }], 100 + dx, 0, "middle");
-    // Centred on the cap height, which is what dominant-baseline: central does to caps.
-    return `<g transform="translate(0 ${n2(100 + dy + set.above / 2)})">${set.svg}</g>`;
-  };
+  // The initials tucked into each other, as on the invitation, centred on their ink.
+  const monogram = line([{ font: MARCELLUS, text: `${NAMES.a[0]}${NAMES.b[0]}`, size: 60, fill: WAX_LIT, tracking: -9 / 60 }], 100, 0);
   return `<g transform="translate(${n2(cx - size / 2)} ${n2(cy - size / 2)}) scale(${size / 200})">
-    <defs>
-      <radialGradient id="${id}-dome" cx="33%" cy="26%" r="82%">
-        <stop offset="0%" stop-color="${WAX_LIT}"/><stop offset="52%" stop-color="${WAX}"/><stop offset="100%" stop-color="${WAX_SHADOW}"/>
-      </radialGradient>
-      <radialGradient id="${id}-recess" cx="72%" cy="78%" r="86%">
-        <stop offset="0%" stop-color="${WAX_LIT}" stop-opacity="0.9"/><stop offset="45%" stop-color="${WAX}"/><stop offset="100%" stop-color="${WAX_SHADOW}"/>
-      </radialGradient>
-      <radialGradient id="${id}-sheen" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-      </radialGradient>
-      <radialGradient id="${id}-shadow" cx="50%" cy="50%" r="50%">
-        <stop offset="55%" stop-color="${WAX_SHADOW}" stop-opacity="0.32"/><stop offset="100%" stop-color="${WAX_SHADOW}" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <ellipse cx="106" cy="110" rx="92" ry="90" fill="url(#${id}-shadow)"/>
-    <path d="${blot}" fill="url(#${id}-dome)" stroke="${WAX_SHADOW}" stroke-width="1.25" stroke-opacity="0.55"/>
-    <path d="${die}" fill="url(#${id}-recess)"/>
-    <path d="${die}" fill="none" stroke="${WAX_SHADOW}" stroke-width="2.5" stroke-opacity="0.42"/>
-    <ellipse cx="72" cy="62" rx="46" ry="34" fill="url(#${id}-sheen)" transform="rotate(-28 72 62)"/>
-    ${monogram(WAX_SHADOW, 1.6, 1.6)}
-    ${monogram(WAX_LIT, 0, 0)}
+    <path d="${blotPath()}" fill="${WAX}"/>
+    <path d="${die}" fill="${WAX_PRESSED}"/>
+    <path d="${die}" fill="none" stroke="${WAX_SHADOW}" stroke-width="2.5" stroke-opacity="0.5"/>
+    <g transform="translate(0 ${n2(100 + monogram.above / 2)})">${monogram.svg}</g>
   </g>`;
 }
 
@@ -408,12 +313,15 @@ const WASH_CHROMA = 28;
 const INK_THRESHOLD = 60;
 const SCORE_BLUR = 2;
 const EDGE_BLUR = 0.8;
+/** The span of the artwork's own alpha over which an opaque petal fades out. */
+const FEATHER_FROM = 12;
+const FEATHER_TO = 150;
 /** Holes larger than this share of the artwork are wash showing between blooms, not a highlight. */
 const HOLE_LIMIT = 0.004;
 /** The least share of the artwork a piece of ink must be to lie over a photo rather than behind it. */
 const BLOOM_SHARE = 0.03;
 
-async function petalMask(roses: Buffer, width: number, height: number): Promise<Float32Array> {
+async function petalMatte(roses: Buffer, width: number, height: number): Promise<Float32Array> {
   const size = width * height;
   const score = Buffer.alloc(size);
   let artwork = 0;
@@ -456,11 +364,18 @@ async function petalMask(roses: Buffer, width: number, height: number): Promise<
   }
   ink = kept;
 
-  // An antialiased edge, and never past the artwork's own alpha.
+  // An antialiased edge. The petals are opaque well into the artwork's
+  // feathered edge, or the rule under them and a dark photo show
+  // through; they fade only over the outer part of the feather, so a
+  // petal the artist faded into the page still fades rather than
+  // stopping on a straight line.
   const soft = await blurPlane(Buffer.from(ink), width, height, EDGE_BLUR);
-  const cover = new Float32Array(size);
-  for (let i = 0; i < size; i++) cover[i] = (soft[i]! / 255) * (roses[i * 4 + 3]! / 255);
-  return cover;
+  const matte = new Float32Array(size);
+  for (let i = 0; i < size; i++) {
+    const t = Math.min(1, Math.max(0, (roses[i * 4 + 3]! - FEATHER_FROM) / (FEATHER_TO - FEATHER_FROM)));
+    matte[i] = (soft[i]! / 255) * t * t * (3 - 2 * t);
+  }
+  return matte;
 }
 
 async function blurPlane(plane: Buffer, width: number, height: number, sigma: number): Promise<Buffer> {
@@ -512,7 +427,7 @@ function flood(stack: number[], mark: Uint8Array, open: (j: number) => boolean, 
 async function render(file: string, width: number, height: number, card: string, slots: Rect[], blooms: Bloom[] = []): Promise<void> {
   const base = await sharp(Buffer.from(svgDoc(width, height, card))).ensureAlpha().raw().toBuffer();
   const roses = blooms.length ? await bloomLayer(width, height, blooms) : null;
-  const petals = roses ? await petalMask(roses, width, height) : null;
+  const petals = roses ? await petalMatte(roses, width, height) : null;
   const out = Buffer.alloc(width * height * 4);
 
   const inSlot = new Uint8Array(width * height);
@@ -521,7 +436,8 @@ async function render(file: string, width: number, height: number, card: string,
   }
 
   for (let i = 0, p = 0; i < width * height; i++, p += 4) {
-    const ra = roses ? roses[p + 3]! / 255 : 0;
+    // On the card a bloom is its matte (opaque petals) or the artwork's own alpha (the feathered wash), whichever is more.
+    const ra = roses ? Math.max(roses[p + 3]! / 255, petals![i]!) : 0;
     if (!inSlot[i]) {
       for (let c = 0; c < 3; c++) out[p + c] = roses ? Math.round(roses[p + c]! * ra + base[p + c]! * (1 - ra)) : base[p + c]!;
       out[p + 3] = 255;
@@ -599,7 +515,7 @@ const sprigItem = (scale: number, heart?: string): Item => ({
   below: (SPRIG_H / 2) * scale,
   draw: (cx, y) => sprig(cx, y, scale, BRASS, heart).svg,
 });
-const sealItem = (size: number, id: string): Item => ({ above: size / 2, below: size / 2, draw: (cx, y) => waxSeal(cx, y, size, id) });
+const sealItem = (size: number): Item => ({ above: size / 2, below: size / 2, draw: (cx, y) => waxSeal(cx, y, size) });
 
 /**
  * Stacks items down a centre line, `gaps[i]` of clear space between the
@@ -634,7 +550,8 @@ function groupKeyline(slots: Rect[], inset: number, weight: number): string {
  */
 async function roseGarden(): Promise<void> {
   const W = LONG, H = SHORT;
-  const photo: Rect = { x: 112, y: 112, w: 1240, h: 930 };
+  // 4:3, centred top to bottom, leaving the column room for MALIN with air either side.
+  const photo: Rect = { x: 120, y: 148, w: 1180, h: 885 };
   const keyInset = 18;
   // The column: from the photo's keyline to as far from the right edge as the keyline is from the left.
   const colLeft = photo.x + photo.w + keyInset;
@@ -643,9 +560,9 @@ async function roseGarden(): Promise<void> {
   const roseTop = H - 420;
 
   const type = stack(cx, photo.y, roseTop + 60, [
-    textItem([caps(NAMES.a, 72)]),
-    textItem([ampersand(108)]),
-    textItem([caps(NAMES.b, 72)]),
+    textItem([caps(NAMES.a, 66)]),
+    textItem([ampersand(100)]),
+    textItem([caps(NAMES.b, 66)]),
     sprigItem(1.75),
     textItem([caps(DATE, 28, INK, 0.14)]),
     textItem([italic(VENUE, 40)]),
@@ -655,7 +572,7 @@ async function roseGarden(): Promise<void> {
     ${keyline(photo, keyInset, BRASS, 2)}
     ${type}`;
   await render("05-rose-garden.png", W, H, card, [photo], [
-    { cluster: "corner-top-left", width: 430, x: -64, y: -70 },
+    { cluster: "corner-top-left", width: 440, x: -56, y: -34 },
     { cluster: "corner-bottom-right", width: 440, x: W - 372, y: roseTop },
   ]);
 }
@@ -668,10 +585,12 @@ async function roseGarden(): Promise<void> {
  */
 async function engraved(): Promise<void> {
   const W = LONG, H = SHORT;
-  const outer = 62, inner = 74, air = 26;
+  // The outer rule well clear of the borderless crop, so an uneven
+  // enlargement does not show as a frame thicker on one side.
+  const outer = 78, inner = 90, air = 22;
   const top = inner + air;
   const gap = 24;
-  const band = 178;
+  const band = 160;
   const h = Math.floor((H - 2 * top - band) / 2);
   const w = Math.floor((W - 2 * top - gap) / 2);
   const slots: Rect[] = [0, 1].flatMap((r) =>
@@ -680,8 +599,8 @@ async function engraved(): Promise<void> {
   const cy = top + h + band / 2;
   const cx = W / 2;
 
-  const ornament = sprig(cx, cy, 3.6, BRASS, rings(1.35));
-  const nameSize = 70;
+  const ornament = sprig(cx, cy, 3.4, BRASS, rings(1.35));
+  const nameSize = 66;
   // The caps' middle on the line through the rings, which is where the eye puts the sprig's stalk.
   const probe = line([caps(NAMES.b, nameSize)], 0, 0);
   const baseline = cy + probe.above / 2;
@@ -714,7 +633,7 @@ async function bouquet(): Promise<void> {
   const keyInset = 16;
 
   const type = stack(W / 2, y2 + smallH + keyInset, H - m, [
-    textItem([caps(NAMES.a, 88), ampersand(124), caps(NAMES.b, 88)], 30),
+    textItem(names(88, 124).runs, names(88, 124).gap),
     sprigItem(2),
     textItem([caps(DATE, 32, INK, 0.14)]),
   ], [44, 40]);
@@ -738,12 +657,15 @@ async function bouquet(): Promise<void> {
 async function twoStrips(): Promise<void> {
   const W = SHORT, H = LONG;
   const half = W / 2;
-  // Narrow enough that the keylines clear the borderless crop at the card's sides.
-  const w = 452, h = Math.round((w * 3) / 4), gap = 18, top = 76;
-  const slots: Rect[] = [0, 1, 2].flatMap((r) =>
-    [0, 1].map((s) => ({ x: Math.round(s * half + (half - w) / 2), y: top + r * (h + gap), w, h })),
-  );
+  // Each strip sits nearer the cut than the card's edge by about the
+  // borderless crop, so once printed and cut the two margins of a strip
+  // come out alike.
   const keyInset = 12;
+  const cutSide = 38, outerSide = 74;
+  const w = Math.round(half - cutSide - outerSide - 2 * keyInset), h = Math.round((w * 3) / 4), gap = 18, top = 80;
+  const slots: Rect[] = [0, 1, 2].flatMap((r) =>
+    [0, 1].map((s) => ({ x: Math.round(s === 0 ? outerSide + keyInset : half + cutSide + keyInset), y: top + r * (h + gap), w, h })),
+  );
   const footTop = top + 3 * h + 2 * gap + keyInset;
   const footBottom = H - top;
 
@@ -751,20 +673,21 @@ async function twoStrips(): Promise<void> {
     const own = slots.filter((_, i) => i % 2 === s);
     return (
       groupKeyline(own, keyInset, 1.5) +
-      stack(s * half + half / 2, footTop, footBottom, [
-        sealItem(210, `seal-${s}`),
-        textItem([caps(NAMES.a, 42), ampersand(60), caps(NAMES.b, 42)], 14),
+      stack(own[0]!.x + w / 2, footTop, footBottom, [
+        sealItem(210),
+        textItem(names(42, 60).runs, names(42, 60).gap),
         sprigItem(1.5),
         textItem([caps(DATE, 25, INK, 0.14)]),
       ], [48, 34, 32])
     );
   });
-  // Where to cut: short ticks at the head and foot, clear of the
-  // borderless crop, rather than a line down the middle that shows
-  // wherever the scissors wander from it.
+  // Where to cut: short ticks run in from the head and the foot, rather
+  // than a line down the middle that shows wherever the scissors wander
+  // from it. They start at the edge, so the borderless crop only
+  // shortens them.
   const ticks = [
-    `<line x1="${half}" y1="${top - 44}" x2="${half}" y2="${top - 16}"/>`,
-    `<line x1="${half}" y1="${H - top + 16}" x2="${half}" y2="${H - top + 44}"/>`,
+    `<line x1="${half}" y1="0" x2="${half}" y2="${top - 20}"/>`,
+    `<line x1="${half}" y1="${H - top + 20}" x2="${half}" y2="${H}"/>`,
   ].join("");
 
   const card = `<rect width="${W}" height="${H}" fill="${PAPER}"/>${grain(W, H, 0.035)}
