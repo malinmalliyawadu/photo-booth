@@ -41,7 +41,7 @@ finished session there and the QR links there; see **The gallery**.
 - `docker compose up -d` - local Postgres on **5436**
 - `cp .env.example .env` then set `ADMIN_PASSWORD`
 - `pnpm db:migrate`, `pnpm db:seed` - the seed is idempotent and the worker runs it on start
-- `pnpm assets` - regenerates the placeholder templates and sample photos (sharp)
+- `pnpm assets` - regenerates the placeholder templates and the sample photos (sharp); `tsx scripts/sample-photos.ts` redraws the photos alone, a party's lights out of focus, which the picker and admin previews put in the slots
 - `pnpm templates:wedding` - redraws the wedding's four layouts (needs the wedding planner's checkout for the roses)
 - `pnpm --filter @booth/booth mediapipe` - copies MediaPipe's wasm runtime into `apps/booth/public/mediapipe/wasm` (gitignored); `dev` and `build` run it first
 - `pnpm icons` - rasterises `apps/booth/src/app/icon.svg` into the home-screen PNGs; commit them
