@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_PROP, isPoseId, isPropId, type PoseId } from "@booth/core";
-import { startSession } from "@booth/db";
+import { DEFAULT_PROP, guestCode, guestCodes, guestName, isPoseId, isPropId, type PoseId } from "@booth/core";
+import { startSession, type GuestTag } from "@booth/db";
 import { errorResponse, readJson } from "@/lib/api";
 
 /**
  * A guest tapped a layout, picked the props to pose in if the booth
  * offers any, and took the pose ideas if they wanted some. The ideas are
  * checked against the layout's shot count where the layout is known,
- * in `startSession`.
+ * in `startSession`. A guest who held up their code sends it along with
+ * the name the kiosk was given; the name is only for the booth's own
+ * screens, because the gallery reads the code itself.
  */
 export async function POST(request: Request) {
   try {
-    const body = await readJson<{ templateId?: unknown; prop?: unknown; poses?: unknown }>(request);
+    const body = await readJson<{ templateId?: unknown; prop?: unknown; poses?: unknown; guest?: unknown }>(request);
     if (typeof body.templateId !== "string") {
       return NextResponse.json({ error: "templateId is required" }, { status: 400 });
     }
@@ -24,9 +26,22 @@ export async function POST(request: Request) {
       }
       poses = body.poses;
     }
-    const row = await startSession(body.templateId, prop, poses);
+    const row = await startSession(body.templateId, prop, poses, guestTag(body.guest));
     return NextResponse.json({ id: row.id, number: row.number }, { status: 201 });
   } catch (err) {
     return errorResponse(err);
   }
+}
+
+/**
+ * The tag to start with, or null. One that does not hold up is dropped
+ * rather than refused: a name is never a reason to keep a guest from
+ * their photos.
+ */
+function guestTag(value: unknown): GuestTag | null {
+  const codes = guestCodes(process.env);
+  if (codes.kind !== "on" || typeof value !== "object" || value === null) return null;
+  const { code, name } = value as { code?: unknown; name?: unknown };
+  const valid = typeof code === "string" ? guestCode(code, codes.host) : null;
+  return valid ? { code: valid, name: guestName(name) } : null;
 }

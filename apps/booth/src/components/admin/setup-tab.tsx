@@ -13,6 +13,7 @@ import {
   type CameraMode,
   type FilterId,
   type GalleryLink,
+  type GuestCodes,
   type PropId,
 } from "@booth/core";
 import type { TemplateRow } from "@booth/db";
@@ -86,6 +87,9 @@ export function SetupTab() {
           </Row>
           <Row label="QR code" hint="set in .env">
             <QrLink link={snapshot.qr} />
+          </Row>
+          <Row label="Guest names" hint="set in .env">
+            <GuestCodesLine codes={snapshot.guests} ipad={booth.cameraMode === "ipad"} />
           </Row>
           <Row label="Only offer" hint="skips the picker">
             <select
@@ -327,6 +331,29 @@ function QrLink({ link }: { link: GalleryLink }) {
     <span className="grid justify-items-start gap-1" data-testid="qr-link">
       <span className={`pill ${link.kind === "off" ? "pill-warn" : "pill-error"}`}>{link.kind === "off" ? "Off" : "Not a link"}</span>
       <span className="text-xs text-ivory-faint">{link.kind === "off" ? "Guests get the print, no QR code." : link.detail}</span>
+    </span>
+  );
+}
+
+/**
+ * Whether a guest can hold up their invitation's code to put their name
+ * on the photos. Set in .env like the QR link, so this only says what
+ * the guests get.
+ */
+function GuestCodesLine({ codes, ipad }: { codes: GuestCodes; ipad: boolean }) {
+  if (codes.kind === "on" && ipad) {
+    return (
+      <span className="justify-self-start truncate text-sm font-semibold" data-testid="guest-codes">
+        From <span className="font-mono text-ivory-soft">{codes.host}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="grid justify-items-start gap-1" data-testid="guest-codes">
+      <span className={`pill ${codes.kind === "invalid" ? "pill-error" : "pill-off"}`}>{codes.kind === "invalid" ? "Not working" : "Off"}</span>
+      <span className="text-xs text-ivory-faint">
+        {codes.kind === "invalid" ? codes.detail : codes.kind === "on" ? "Codes are read by the iPad camera only." : "Photos go to the gallery without a name."}
+      </span>
     </span>
   );
 }

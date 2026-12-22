@@ -121,6 +121,16 @@ and Setup on `/admin` says so. The "Sync" card on `/admin`
 says whether the site is reachable, and every finished session has a
 "send again" button there.
 
+Guests can put their name on their photos: with the iPad camera, a
+guest holds the QR code from their invitation up to the screen while
+they get ready, and the photos are filed under their name. Set
+`GALLERY_GUEST_URL` to switch it on (the wedding-planner's
+`/api/booth/guests`); it uses the same token as the sync. For the
+wedding it is the invitation's own code, the one that also opens the
+song requests; guests without the card find it on their phone under
+"Show my code for the photo booth". The dance floor code on the venue's
+tables is the same for everyone, so it names nobody.
+
 ## The printer
 
 A Canon SELPHY CP1300, through CUPS: on a Linux controller over USB

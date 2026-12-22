@@ -21,7 +21,7 @@ Vitest for pure modules, Playwright for the kiosk's happy path.
 | --- | --- | --- |
 | `apps/booth` | Next.js: kiosk (`/`), admin (`/admin`, `/admin/sessions`, `/admin/setup`), slideshow (`/slideshow`), the session API, the SSE stream, `/media` | The controller, or Coolify |
 | `packages/worker` | Node process: camera, compositor, the CUPS printer, the gallery sync, the jobs lanes | The controller, or Coolify |
-| `packages/core` | Pure, tested: session state machine, short IDs, slot detection, print constants and the paper and ink counts, the IPP codec and what the printer's states mean, the filter catalogue and its pixel arithmetic, the faces a photo holds and the face props' catalogue, artwork and placement, the pose ideas and their planner, the compositor's geometry, the `Camera` interface, the iPad capture plan and viewfinder crop, the gallery setting and sync plan | The app and the worker |
+| `packages/core` | Pure, tested: session state machine, short IDs, slot detection, print constants and the paper and ink counts, the IPP codec and what the printer's states mean, the filter catalogue and its pixel arithmetic, the guest codes and names, the faces a photo holds and the face props' catalogue, artwork and placement, the pose ideas and their planner, the compositor's geometry, the `Camera` interface, the iPad capture plan and viewfinder crop, the gallery setting and sync plan | The app and the worker |
 | `packages/db` | Drizzle schema + migrations, the repositories, the data directory, the snapshot | The app and the worker |
 | `templates/` | Layout PNGs and optional JSON sidecars; the seed loads them | Uploaded through admin on the night |
 | `ops/` | `tailscale.sh` (the booth's HTTPS address on the tailnet), `printer.sh` (the SELPHY's CUPS queue: USB on Linux, AirPrint on a Mac), `ca.sh` (the private certificate authority for `pnpm dev`); systemd units and the soak test arrive in phase 6 | The controller |
@@ -272,7 +272,7 @@ due countdowns. It reports `worker`, `camera`,
 
 The booth is lent to other parties, so it knows nothing about any one
 site: it knows how to push a session to a URL with a token, and what
-link to put in the QR. Three variables, all optional:
+link to put in the QR. Four variables, all optional:
 
 - `GALLERY_SYNC_URL` and `GALLERY_SYNC_TOKEN` (the worker): where each
   finished session is POSTed as multipart form data: `session` (the
@@ -288,7 +288,10 @@ link to put in the QR. Three variables, all optional:
   broken promise, and Setup says so. The kiosk draws the QR in the page
   from the link (`kiosk/qr-code.tsx`), so the tag never waits on an image.
 
-`gallerySetting(env)` reads them and reports half a configuration
+- `GALLERY_GUEST_URL` (the app, with `GALLERY_SYNC_TOKEN`): where a
+  guest's scanned code is looked up; see **Whose photos they are**.
+
+`gallerySetting(env)` reads the sync's two and reports half a configuration
 instead of guessing; `planSync` decides whether a session is uploaded,
 skipped (no gallery, or deleted), composed first (all its photos but
 no web JPEG: a session from before the compositor, or one it failed on)
@@ -298,8 +301,30 @@ the mirror are baked in, and the shots are the camera's own frames.
 With no gallery configured a session is simply never `synced`, and the
 admin row says so.
 
+**Whose photos they are** (`packages/core/src/guests.ts`). In iPad mode
+the get-ready screen reads QR codes off the live camera
+(`kiosk/use-guest-tag.ts`: ZXing in a web worker, bundled, because
+Safari has no BarcodeDetector), and a guest holding up the one from
+their invitation has the photos filed under their name. `guestCode`
+takes only links to `GALLERY_GUEST_URL`'s host, so no other code a guest
+holds up is sent anywhere. The kiosk asks `POST /api/kiosk/guest`, which
+asks the gallery with the token (`{"code"}` for `{"name"}`, or 404) and
+gives up after 5 s; no answer is not a no, and the countdown never waits
+for one. `POST /api/sessions` carries the code and name as `guest`, a
+tag that does not hold up is dropped rather than refused, and the sync
+sends the code as the `guest` field, which the gallery reads for itself
+and answers with the name. **The code is the guest's credential on the
+site**: it lives in `sessions.guestCode`, goes to the gallery and nowhere
+else, never into the snapshot (`tagged` and `guestName` are) or a log,
+and deleting the session clears it. The last code held up wins: one
+session, one name. With codes on, the get-ready screen shows even when
+there are no props or pose ideas.
+
 The wedding-planner's end is `POST /api/booth/photos` (the token is its
-`BOOTH_SYNC_TOKEN`) and the page `/i/booth/{id}`, which shows the print
+`BOOTH_SYNC_TOKEN`), `POST /api/booth/guests` (a household's name for its
+invitation link; the venue's dance floor code is shared, so it names
+nobody), `/i/{token}/code` (that link as a QR, for a guest with only
+their phone) and the page `/i/booth/{id}`, which shows the print
 with a save button, says "on its way" until the sync lands, and 404s
 like the rest of its public surface when the site is unpublished or the
 couple hid the photo.
@@ -500,8 +525,8 @@ the context. `booth.sounds` switches them off from Setup.
 - **Reprint** is a plain `print` job with `reprint: true`; it does not
   touch the session's phase.
 - **The kiosk's path is short and staged.** Attract, the layout, one
-  get-ready screen (props and pose ideas together; skipped when the
-  booth offers neither), the countdown, the review, the QR. Where the
+  get-ready screen (props, pose ideas and the guest's code together;
+  skipped when the booth offers none of them), the countdown, the review, the QR. Where the
   guests are shows as a strip of film frames (`kiosk/progress.tsx`)
   counting only the screens this visit shows, never as a "Step n of m"
   label over the heading. The review opens on the print alone, centred

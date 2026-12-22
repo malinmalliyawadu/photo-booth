@@ -60,10 +60,13 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   const { finder, status: finderStatus } = useFaceFinder(booth.cameraMode === "ipad");
   const askProps = booth.cameraMode === "ipad" && needsPropChoice(booth.props) && finderStatus !== "error";
   const askPoses = booth.poseIdeas;
+  // A guest's code is read by the iPad's camera, from the event's own site only.
+  const guestHost = booth.cameraMode === "ipad" && snapshot.guests.kind === "on" ? snapshot.guests.host : null;
+  const askReady = askPoses || askProps || guestHost !== null;
   // The screens this visit shows, for the film-frame progress: no picker
   // when the attendant locked a layout, no get-ready screen with nothing
-  // to try on or take.
-  const stages = [...(booth.lockedTemplateId ? [] : ["layout"]), ...(askPoses || askProps ? ["ready"] : []), "photos", "review", "done"];
+  // to try on or take and no code to hold up.
+  const stages = [...(booth.lockedTemplateId ? [] : ["layout"]), ...(askReady ? ["ready"] : []), "photos", "review", "done"];
   const progress = (stage: string): Progress => ({ at: stages.indexOf(stage) + 1, of: stages.length });
   const sounds = useSounds(booth.sounds);
 
@@ -108,7 +111,8 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   }, []);
 
   const start = useCallback(
-    (templateId: string, prop?: PropId, poses: PoseId[] | null = null) => command("/api/sessions", { templateId, prop, poses }),
+    (templateId: string, prop?: PropId, poses: PoseId[] | null = null, guest: { code: string; name: string | null } | null = null) =>
+      command("/api/sessions", { templateId, prop, poses, guest }),
     [command],
   );
   const dismissEnded = useCallback(() => setDismissed(followed), [followed]);
@@ -116,12 +120,12 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   // A layout picked: on to get ready, or straight into the countdown with nothing to try.
   const pick = useCallback(
     (templateId: string) => {
-      if (askPoses || askProps) {
+      if (askReady) {
         setTrying(templateId);
         setAway("ready");
       } else void start(templateId);
     },
-    [askPoses, askProps, start],
+    [askReady, start],
   );
 
   // The attendant locked one layout: the first tap skips the picker.
@@ -178,7 +182,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   } else if (ended) {
     screen = <EndedScreen photosSafe={ended.photosSafe} onDismiss={dismissEnded} />;
   } else if (!session || !template) {
-    const trial = away === "ready" && (askPoses || askProps) ? active.find((t) => t.id === trying) : undefined;
+    const trial = away === "ready" && askReady ? active.find((t) => t.id === trying) : undefined;
     screen = trial ? (
         <ReadyScreen
           template={trial}
@@ -187,10 +191,12 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
           finder={finder}
           props={askProps ? booth.props : null}
           poseIdeas={askPoses}
+          guestHost={guestHost}
+          sounds={sounds}
           progress={progress("ready")}
           busy={busy}
           error={error}
-          onStart={(prop, poses) => start(trial.id, prop, poses)}
+          onStart={(prop, poses, guest) => start(trial.id, prop, poses, guest)}
           onBack={backFromReady}
         />
       ) : away === "picker" ? (

@@ -1,6 +1,7 @@
 import { and, desc, inArray, isNull } from "drizzle-orm";
 import {
   galleryLink,
+  guestCodes,
   offeredFilters,
   offeredProps,
   parseFaces,
@@ -8,6 +9,7 @@ import {
   type Face,
   type FilterId,
   type GalleryLink,
+  type GuestCodes,
   type Phase,
   type PoseId,
   type PrintStatus,
@@ -63,6 +65,11 @@ export interface Snapshot {
    * no QR, and Setup says why.
    */
   qr: GalleryLink;
+  /**
+   * Whether the kiosk reads guests' codes to tag their photos, and from
+   * which site (`GALLERY_GUEST_URL`).
+   */
+  guests: GuestCodes;
 }
 
 export interface TemplateSummary {
@@ -94,6 +101,10 @@ export interface SessionView {
   mirrored: boolean;
   /** One pose idea per shot, shown while counting down; null when the guests wanted none. */
   poses: PoseId[] | null;
+  /** Whose photos these are, when a guest held up their code and the gallery named them. */
+  guestName: string | null;
+  /** A code was held up, named or not. The code itself never leaves the server. */
+  tagged: boolean;
   phase: Phase;
   shot: number;
   shotCount: number;
@@ -210,6 +221,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     recent: recentRows.filter((r) => r.id !== active?.id).map(view),
     queue,
     qr: galleryLink(process.env),
+    guests: guestCodes(process.env),
   };
 }
 
@@ -222,6 +234,8 @@ function toView(row: SessionRow, shotRows: ShotRow[]): SessionView {
     prop: row.prop,
     mirrored: row.mirrored,
     poses: row.poses,
+    guestName: row.guestName,
+    tagged: row.guestCode !== null,
     phase: row.phase,
     shot: row.shot,
     shotCount: row.shotCount,

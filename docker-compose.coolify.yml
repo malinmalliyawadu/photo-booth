@@ -41,7 +41,7 @@ services:
     environment:
       DATABASE_URL: postgres://booth:${SERVICE_PASSWORD_POSTGRES}@db:5432/booth
       BOOTH_PRINTER: fake
-      # Where finished sessions are sent (.env.example explains all three
+      # Where finished sessions are sent (.env.example explains the
       # GALLERY_* variables). Unset, sessions stay on the booth.
       GALLERY_SYNC_URL: ${GALLERY_SYNC_URL:-}
       GALLERY_SYNC_TOKEN: ${GALLERY_SYNC_TOKEN:-}
@@ -62,6 +62,10 @@ services:
       # Where the QR code points: the gallery's page for a session, with
       # {id} where the session ID goes.
       GALLERY_SESSION_URL: ${GALLERY_SESSION_URL:-}
+      # Where the app asks whose code a guest held up, with the sync's
+      # token; unset, the kiosk reads no codes.
+      GALLERY_GUEST_URL: ${GALLERY_GUEST_URL:-}
+      GALLERY_SYNC_TOKEN: ${GALLERY_SYNC_TOKEN:-}
     volumes:
       - booth-data:/data
     # The worker applies the migrations and the seed before it reports
