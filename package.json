@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.18.0",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "concurrently -n booth,worker -c blue,magenta \"pnpm --filter @booth/booth dev\" \"pnpm --filter @booth/worker dev\"",
     "dev:http": "concurrently -n booth,worker -c blue,magenta \"pnpm --filter @booth/booth dev:http\" \"pnpm --filter @booth/worker dev\"",
@@ -25,7 +27,9 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
+    "@types/qrcode": "^1.5.6",
     "concurrently": "^9.2.1",
+    "qrcode": "^1.5.4",
     "sharp": "^0.35.3",
     "tsx": "^4.23.11",
     "typescript": "^5.9.3",

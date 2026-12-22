@@ -46,6 +46,8 @@ export default defineConfig({
     },
     {
       command: "pnpm --filter @booth/booth dev",
+      // Switches the reading of guests' codes on; guests.spec.ts answers for the gallery, so nothing is asked of this address.
+      env: { GALLERY_GUEST_URL: "https://gallery.test/api/booth/guests", GALLERY_SYNC_TOKEN: "e2e-token" },
       url: `${BASE_URL}/api/snapshot`,
       ignoreHTTPSErrors: true,
       reuseExistingServer: true,

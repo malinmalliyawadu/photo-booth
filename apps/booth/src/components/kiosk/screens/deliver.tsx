@@ -88,7 +88,15 @@ export function DeliverScreen({
                 <QrIcon className="h-6 w-6" /> Scan to keep them
               </p>
             </div>
-            <p className="max-w-sm text-center text-lg text-ivory-soft">Your photos will be in the gallery in a moment.</p>
+            <p className="max-w-sm text-center text-lg text-ivory-soft" data-testid="gallery-line">
+              {session.guestName ? (
+                <>
+                  Your photos will be in the gallery in a moment, under <span className="font-semibold text-ivory">{session.guestName}</span>.
+                </>
+              ) : (
+                "Your photos will be in the gallery in a moment."
+              )}
+            </p>
             <p className={`flex items-center gap-2 text-xl ${print.tone}`} data-testid="print-status">
               {print.icon}
               {print.text}

@@ -14,8 +14,12 @@
  *     width, height  of `photo`, in pixels
  *     photo    the web JPEG
  *     thumb    the thumbnail JPEG
+ *     guest    optional: the code a guest held up to tag the photos, as
+ *              scanned. A code the gallery does not know is no reason to
+ *              refuse the photos; it takes them untagged.
  *
- *   200 {"id": ..., "url": "/i/booth/{session}"}  or any 4xx/5xx with
+ *   200 {"id": ..., "url": "/i/booth/{session}", "guest": "The Smiths"}
+ *   (`guest` is whose they are, null when untagged) or any 4xx/5xx with
  *   {"error": "..."}; anything but 2xx is a failed job, retried with
  *   backoff by the queue.
  *
@@ -25,7 +29,7 @@
  */
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
-import type { GallerySetting } from "@booth/core";
+import { guestName, type GallerySetting } from "@booth/core";
 import type { ComponentStatus } from "@booth/db";
 
 const UPLOAD_TIMEOUT_MS = 90_000;
@@ -37,6 +41,8 @@ export interface GalleryUpload {
   /** The session's short ID. */
   id: string;
   takenAt: Date;
+  /** The code a guest held up, or null. */
+  guestCode: string | null;
   /** Absolute paths. */
   photo: string;
   thumb: string;
@@ -44,7 +50,7 @@ export interface GalleryUpload {
 
 export interface Gallery {
   readonly setting: GallerySetting;
-  upload(upload: GalleryUpload): Promise<{ url: string }>;
+  upload(upload: GalleryUpload): Promise<{ url: string; guest: string | null }>;
   /** For the `sync` component on the admin page; asks the gallery at most every `PING_EVERY_MS`. */
   status(): Promise<{ status: ComponentStatus; detail: string }>;
 }
@@ -73,7 +79,7 @@ export function galleryFor(setting: GallerySetting, fetchImpl: typeof fetch = fe
   return {
     setting,
 
-    async upload({ id, takenAt, photo, thumb }) {
+    async upload({ id, takenAt, guestCode, photo, thumb }) {
       const [photoBytes, thumbBytes] = await Promise.all([readFile(photo), readFile(thumb)]);
       const { width, height } = await sharp(photoBytes).metadata();
       if (!width || !height) throw new Error(`${photo} is not an image the gallery can take`);
@@ -83,6 +89,7 @@ export function galleryFor(setting: GallerySetting, fetchImpl: typeof fetch = fe
       form.set("takenAt", takenAt.toISOString());
       form.set("width", String(width));
       form.set("height", String(height));
+      if (guestCode) form.set("guest", guestCode);
       form.set("photo", new Blob([photoBytes], { type: "image/jpeg" }), `${id}.jpg`);
       form.set("thumb", new Blob([thumbBytes], { type: "image/jpeg" }), `${id}-thumb.jpg`);
 
@@ -98,8 +105,11 @@ export function galleryFor(setting: GallerySetting, fetchImpl: typeof fetch = fe
         throw new Error(lastError);
       }
       lastError = null;
-      const body = (await res.json().catch(() => ({}))) as { url?: unknown };
-      return { url: typeof body.url === "string" ? new URL(body.url, target.url).toString() : target.url };
+      const body = (await res.json().catch(() => ({}))) as { url?: unknown; guest?: unknown };
+      return {
+        url: typeof body.url === "string" ? new URL(body.url, target.url).toString() : target.url,
+        guest: guestName(body.guest),
+      };
     },
 
     async status() {

@@ -127,6 +127,14 @@ export const sessions = pgTable(
     mirrored: boolean("mirrored").notNull().default(false),
     /** One idea per shot, shown over the viewfinder while counting down; null when the guests wanted none. Fixed from the start. */
     poses: jsonb("poses").$type<PoseId[]>(),
+    /**
+     * The code a guest held up to tag the photos, for the gallery to
+     * settle. Usually their credential on the event's site: it goes with
+     * the sync and nowhere else, never into the snapshot or a log.
+     */
+    guestCode: text("guest_code"),
+    /** Whose code it is, as the gallery named them; null when it has not said. */
+    guestName: text("guest_name"),
     phase: text("phase").$type<Phase>().notNull(),
     shot: integer("shot").notNull(),
     shotCount: integer("shot_count").notNull(),
