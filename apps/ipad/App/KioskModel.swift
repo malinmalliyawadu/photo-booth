@@ -25,11 +25,14 @@ final class KioskModel {
   let capture: CaptureController
 
   @ObservationIgnored private(set) var clock = BoothClock()
+  @ObservationIgnored private var heardAt: Date?
   @ObservationIgnored private var lastTouch = ContinuousClock.now
   @ObservationIgnored private var askedToStay: Date?
 
   init() {
     capture = CaptureController(camera: camera)
+    Artwork.warmUp()
+    Task.detached(priority: .userInitiated) { LivePainter.warmUp() }
     readAddress()
   }
 
@@ -45,6 +48,7 @@ final class KioskModel {
     guard address != client?.base else { return }
     client = address.map(BoothClient.init)
     snapshot = nil
+    heardAt = nil
     state = KioskState()
     clock = BoothClock()
     connected = true
@@ -101,10 +105,16 @@ final class KioskModel {
     connected = true
     clock.heard(next.at, received: .now)
     // Two can cross on their way here.
-    if let snapshot, next.at < snapshot.at, snapshot.at.timeIntervalSince(next.at) < 60 { return }
-    withAnimation(.scene) {
-      snapshot = next
-      state.follow(next)
+    if let heardAt, next.at < heardAt, heardAt.timeIntervalSince(next.at) < 60 { return }
+    heardAt = next.at
+    // Most only say the booth is still there. Those redraw nothing.
+    var changed = next
+    if let snapshot { changed.at = snapshot.at }
+    if changed != snapshot {
+      withAnimation(.scene) {
+        snapshot = next
+        state.follow(next)
+      }
     }
     sounds.enabled = next.booth.sounds
     camera.enable(next.booth.usesIPadCamera, client: client)

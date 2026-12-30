@@ -60,7 +60,7 @@ struct FindingScreen: View {
   var body: some View {
     Room {
       ContentUnavailableView {
-        Label { Text("Looking for the booth").font(.displayItalic(52)) } icon: { ProgressView().controlSize(.extraLarge) }
+        Label { Text("Looking for the booth").font(.display(52)) } icon: { ProgressView().controlSize(.extraLarge) }
       } description: {
         if slow {
           Text("No answer yet from \(model.client?.base.host() ?? "the booth"). Check that the controller is on, and that this iPad is on its network.").font(.title3)

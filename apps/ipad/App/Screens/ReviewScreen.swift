@@ -55,13 +55,18 @@ struct ReviewScreen: View {
           .rise()
           .padding(.horizontal, 48)
           .accessibilityIdentifier("reveal")
+          // The one print goes from here to its place: no fading out of itself on the way.
+          .transition(.asymmetric(insertion: .opacity, removal: .identity))
       } else {
-        settled
+        settled.transition(.asymmetric(insertion: .identity, removal: .opacity))
       }
     }
     .contentShape(.rect)
     .onTapGesture { if revealing { endReveal() } }
     .onAppear { model.sounds.chime() }
+    // Every look the guest can tap next, before they do.
+    .task(id: prop) { for filter in filters { Artwork.prepare([prop], in: filter.look) } }
+    .task(id: filter) { if asksProps { Artwork.prepare(snapshot.booth.props, in: look) } }
     .task {
       guard revealing else { return }
       try? await Task.sleep(for: .seconds(2))
@@ -104,15 +109,18 @@ struct ReviewScreen: View {
         ConfirmButton(title: "Start over", icon: "xmark", question: "Lose these photos and start over?", confirm: "Start over", pending: pending(.cancel)) { go(.cancel, "cancel") }
           .accessibilityIdentifier("start-over")
       }
+      .rise()
       ErrorLine(message: model.error)
       layout {
         print
           .carried(.print)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+          // Over the choices as they come in, on its way past them.
+          .zIndex(1)
         choices.rise(0.12)
       }
       .padding(.vertical, 24)
-      footer
+      footer.rise(0.12)
     }
     .padding(.horizontal, 48)
     .padding(.vertical, 32)
@@ -195,7 +203,7 @@ struct ReviewScreen: View {
 
   @ViewBuilder private func swatch(look: Look, mirrored: Bool) -> some View {
     if let first = session.shots.first {
-      CoveredPhoto(photo: .shot(first), box: Extent(width: 4.75, height: 3.5), look: look, prop: prop, mirrored: mirrored)
+      CoveredPhoto(photo: .shot(first), box: Extent(width: 4.75, height: 3.5), look: look, prop: prop, mirrored: mirrored).environment(\.pictureSize, .swatch)
     } else {
       Color.velvetLifted
     }

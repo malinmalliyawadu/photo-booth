@@ -22,22 +22,11 @@ extension Color {
 }
 
 extension Font {
-  /// Bodoni Moda: every big word. The controls and the sentences are the system's own type.
-  static func display(_ size: CGFloat) -> Font { variable("BodoniModa-Regular", size: size, axes: [.weight: 500, .opticalSize: min(96, max(6, size))]) }
-  static func displayItalic(_ size: CGFloat) -> Font { variable("BodoniModa-Italic", size: size, axes: [.weight: 500, .opticalSize: min(96, max(6, size))]) }
-
-  private enum Axis: Int {
-    case weight = 0x7767_6874  // "wght"
-    case opticalSize = 0x6F70_737A  // "opsz"
-  }
-
-  private static func variable(_ name: String, size: CGFloat, axes: [Axis: CGFloat]) -> Font {
-    let variations = Dictionary(uniqueKeysWithValues: axes.map { ($0.key.rawValue, $0.value) })
-    let descriptor = UIFontDescriptor(fontAttributes: [
-      .name: name, UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): variations,
-    ])
-    return Font(UIFont(descriptor: descriptor, size: size))
-  }
+  /// Marcellus: every big word, and the face on the couple's invitation. Its
+  /// strokes stay thick enough to read over a photo from a step back. The
+  /// controls and the sentences are the system's own type.
+  static func display(_ size: CGFloat) -> Font { .custom(displayName, fixedSize: size) }
+  static let displayName = "Marcellus-Regular"
 }
 
 extension EnvironmentValues {

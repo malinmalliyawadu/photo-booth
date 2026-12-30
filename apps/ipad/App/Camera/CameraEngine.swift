@@ -14,6 +14,7 @@ nonisolated struct CameraFrame: @unchecked Sendable {
 /// take it when they are ready for one, so a slow reader holds nobody up.
 nonisolated final class FrameHub: Sendable {
   private let latest = Mutex<(frame: CameraFrame?, count: Int)>((nil, 0))
+  private let watchers = Mutex<[ObjectIdentifier: LivePainter]>([:])
 
   var current: CameraFrame? { latest.withLock { $0.frame } }
 
@@ -23,7 +24,12 @@ nonisolated final class FrameHub: Sendable {
       $0.count += 1
       $0.frame = CameraFrame(buffer: next.buffer, number: $0.count)
     }
+    watchers.withLock { Array($0.values) }.forEach { $0.frameCame() }
   }
+
+  /// Tells a live picture of each frame as it comes, until it is unwatched.
+  func watch(_ painter: LivePainter) { watchers.withLock { $0[ObjectIdentifier(painter)] = painter } }
+  func unwatch(_ painter: LivePainter) { watchers.withLock { $0[ObjectIdentifier(painter)] = nil } }
 
   func clear() { latest.withLock { $0.frame = nil } }
 

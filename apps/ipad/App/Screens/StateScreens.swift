@@ -2,12 +2,17 @@ import BoothKit
 import SwiftUI
 
 struct PausedScreen: View {
+  @Environment(KioskModel.self) private var model
   @Environment(\.screen) private var screen
   var body: some View {
     Room {
       VStack(spacing: 28) {
-        Aperture().foregroundStyle(Color.gold).frame(width: 72, height: 72)
-        Text("Back in a moment").font(.displayItalic(screen.clamp(56, vw: 9, 112)))
+        if let name = model.snapshot?.booth.eventName, coupleNames(name) != nil {
+          Wordmark(name: name, size: 40, width: screen.width * 0.7)
+        } else {
+          Aperture().foregroundStyle(Color.gold).frame(width: 72, height: 72)
+        }
+        Text("Back in a moment").font(.display(screen.clamp(56, vw: 9, 112)))
         Rule().frame(width: 256)
         Text("The booth is taking a short break.").font(.title2).foregroundStyle(Color.ivorySoft)
       }
@@ -52,7 +57,7 @@ struct EndedScreen: View {
     Button(action: model.dismissEnded) {
       Room {
         VStack(spacing: 24) {
-          Text("That didn’t work").font(.displayItalic(screen.clamp(56, vw: 9, 112)))
+          Text("That didn’t work").font(.display(screen.clamp(56, vw: 9, 112)))
           Text(
             photosSafe
               ? "Sorry about that. Your photos are safe, but the print could not be made. The attendant can print it for you."
