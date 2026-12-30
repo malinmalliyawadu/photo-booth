@@ -20,6 +20,7 @@ Vitest for pure modules, Playwright for the kiosk's happy path.
 | Path | What it is | Runs on |
 | --- | --- | --- |
 | `apps/booth` | Next.js: kiosk (`/`), admin (`/admin`, `/admin/sessions`, `/admin/setup`), slideshow (`/slideshow`), the session API, the SSE stream, `/media` | The controller, or Coolify |
+| `apps/ipad` | The native kiosk: SwiftUI, a client of the booth app's API; `BoothKit` in it is the pure logic (see **The iPad app**) | The iPad, in place of `/` in Safari |
 | `packages/worker` | Node process: camera, compositor, the CUPS printer, the gallery sync, the jobs lanes | The controller, or Coolify |
 | `packages/core` | Pure, tested: session state machine, short IDs, slot detection, print constants and the paper and ink counts, the IPP codec and what the printer's states mean, the filter catalogue and its pixel arithmetic, the guest codes and names, the faces a photo holds and the face props' catalogue, artwork and placement, the pose ideas and their planner, the compositor's geometry, the `Camera` interface, the iPad capture plan and viewfinder crop, the gallery setting and sync plan | The app and the worker |
 | `packages/db` | Drizzle schema + migrations, the repositories, the data directory, the snapshot | The app and the worker |
@@ -44,6 +45,10 @@ finished session there and the QR links there; see **The gallery**.
 - `pnpm assets` - regenerates the placeholder templates and sample photos (sharp)
 - `pnpm --filter @booth/booth mediapipe` - copies MediaPipe's wasm runtime into `apps/booth/public/mediapipe/wasm` (gitignored); `dev` and `build` run it first
 - `pnpm icons` - rasterises `apps/booth/src/app/icon.svg` into the home-screen PNGs; commit them
+- `pnpm ipad` - writes `apps/ipad/Booth.xcodeproj` from `project.yml` (XcodeGen; `--open` opens it); the project is never committed or edited by hand
+- `pnpm ipad:assets` - regenerates the iPad app's catalogue, artwork and parity fixture from `packages/core`; commit them. `pnpm test` fails while they are stale
+- `pnpm ipad:testflight` - archives the iPad app and uploads it to TestFlight (`--no-upload` only exports it); the team and bundle ID are in the git-ignored `Config/Signing.local.xcconfig`
+- `pnpm ipad:test` - BoothKit's tests, on the Mac
 - `pnpm build`, then `pnpm start` - the booth for real: the built app and the worker on 127.0.0.1, which `tailscale serve` puts on the tailnet over HTTPS (`ops/tailscale.sh`, once per controller)
 - `pnpm dev` - booth app over **HTTPS on 3100** plus the worker; `pnpm --filter @booth/booth dev:http` for a browser that will not trust the private CA
 - `pnpm test` - Vitest, every pure module
@@ -163,6 +168,44 @@ camera and the worker's capture job only logs that it is waiting.
 (`packages/core/src/viewfinder.ts`) crops the live preview, in every
 camera mode, to the centred cover crop of the slot(s) the shot fills,
 which is how `Composite` and the compositor (`placePhotos`) crop the photo.
+
+## The iPad app (`apps/ipad`)
+
+A native kiosk for the same booth: it follows `/api/events` and posts
+the same commands as the web kiosk, which stays. The controller does not
+know which of the two it is talking to, so a change to the snapshot or
+to a kiosk route has to keep both working. In iPad mode every open kiosk
+takes the photos: **one kiosk at a time**.
+
+- **`BoothKit` is `packages/core` for the iPad**: the snapshot's types,
+  which screen shows, the capture plan, the crops, the props' placement,
+  the pose planner, the looks, the guest codes and the copy rule, with no
+  UI, tested on the Mac. Two implementations drift, so core generates
+  what they share: `catalogue.json` (the props, looks, poses and
+  timings), the props' and poses' PNGs, and `parity.json`, core's own
+  answers, which `ParityTests` holds BoothKit to. A new prop, look or
+  pose needs `pnpm ipad:assets` and a new build of the app.
+- **Faces and codes are Apple's Vision**, not MediaPipe and ZXing: the
+  shots carry the same faces in the same header. In the simulator
+  Vision's face landmarks drift to nonsense and the newer code readers
+  find nothing, so there it uses the face boxes with typical proportions,
+  and the older reader. The looks are Core Image on sRGB values.
+- **Liquid Glass is for controls only** (buttons, panels, status lines),
+  never glass on glass, and never on a photo or the camera. The controls are
+  the system's; Bodoni is for the big words and SF for everything else.
+  The room behind (`Ambience`) is a soft blur of the camera or the
+  guests' photo, drawn once behind every screen. Hence iPadOS 26.
+- **Things carry from screen to screen** (`Carried`): the layout tapped
+  becomes the viewfinder, which fills the screen for the countdown, and
+  one print goes from the review to the QR. Off with Reduce Motion.
+- **A photo opens full screen** (`PhotoViewer`) from the review, the QR
+  screen and a copy: pinch, double tap, swipe to the next, pull down to
+  close, at the camera's full resolution. On the review, "Retake photo n"
+  is in there, so unlike the web, picking a photo is looking at it.
+- The simulator has no camera: `BOOTH_CAMERA_PHOTO` is a file to use in
+  its place, and `BOOTH_URL` the booth's address (debug builds only).
+- Bodoni Moda is converted to TTF from the web's WOFF2 (`fonttools`),
+  because iOS does not load WOFF2.
 
 ## Props (`packages/core/src/faces.ts`, `props.ts`, `prop-art.ts`)
 

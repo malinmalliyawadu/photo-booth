@@ -1,0 +1,9 @@
+// To run on an iPad, put your team in Config/Signing.local.xcconfig, which
+// git ignores:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   BOOTH_BUNDLE_ID = com.example.booth
+BOOTH_BUNDLE_ID = photo.booth.kiosk
+CODE_SIGN_STYLE = Automatic
+#include? "Signing.local.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = $(BOOTH_BUNDLE_ID)
