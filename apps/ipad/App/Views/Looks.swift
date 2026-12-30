@@ -30,20 +30,52 @@ nonisolated enum Looks {
   }
 }
 
-/// The props' and pose ideas' pictures, rasterised from the web's own artwork by `pnpm ipad:assets`.
+/// The props' and pose ideas' pictures, rasterised from the web's own artwork
+/// by `pnpm ipad:assets`. They are decoded, and put in a look, off the main
+/// thread and ahead of the screen that shows them: a dozen at once is most of
+/// a second, which is a guest watching a frozen kiosk.
 enum Artwork {
-  private struct Key: Hashable { let prop: String, look: Look }
-  private static var worn: [Key: UIImage] = [:]
+  fileprivate struct Key: Hashable { let prop: String, look: Look }
+  @Observable final class Shelf {
+    fileprivate var worn: [Key: UIImage] = [:]
+    fileprivate var poses: [String: UIImage] = [:]
+    @ObservationIgnored fileprivate var making: Set<Key> = []
+  }
+  private static let shelf = Shelf()
 
-  static func pose(_ id: String) -> UIImage? { UIImage(named: "pose-\(id).png") }
+  static func pose(_ id: String) -> UIImage? { shelf.poses[id] }
 
-  /// A prop in a look, as the print has it: the look goes on the photo and the props together.
+  /// A prop in a look, as the print has it: the look goes on the photo and the
+  /// props together. In its own colours for the moment a look is not ready.
   static func prop(_ id: String, look: Look = .unchanged) -> UIImage? {
-    let key = Key(prop: id, look: look)
-    if let image = worn[key] { return image }
-    guard let art = UIImage(named: "prop-\(id).png")?.cgImage, let looked = Looks.apply(look, to: art) else { return nil }
+    if let image = shelf.worn[Key(prop: id, look: look)] { return image }
+    prepare([id], in: look)
+    return shelf.worn[Key(prop: id, look: .unchanged)]
+  }
+
+  /// Everything a guest can meet, at launch.
+  static func warmUp() {
+    prepare(Catalogue.shared.props.map(\.id), in: .unchanged)
+    Task {
+      for pose in Catalogue.shared.poses { shelf.poses[pose.id] = await load("pose-\(pose.id)", .unchanged) }
+    }
+  }
+
+  static func prepare(_ props: [String], in look: Look) {
+    let wanted = props.map { Key(prop: $0, look: look) }.filter { $0.prop != Prop.none && shelf.worn[$0] == nil && !shelf.making.contains($0) }
+    if wanted.isEmpty { return }
+    shelf.making.formUnion(wanted)
+    Task {
+      for key in wanted {
+        if let image = await load("prop-\(key.prop)", key.look) { shelf.worn[key] = image }
+        shelf.making.remove(key)
+      }
+    }
+  }
+
+  @concurrent private static func load(_ name: String, _ look: Look) async -> UIImage? {
+    guard let art = UIImage(named: "\(name).png")?.cgImage, let looked = Looks.apply(look, to: art) else { return nil }
     let image = UIImage(cgImage: looked)
-    worn[key] = image
-    return image
+    return image.preparingForDisplay() ?? image
   }
 }

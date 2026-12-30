@@ -47,8 +47,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts:
-          - BodoniModa.ttf
-          - BodoniModa-Italic.ttf
+          - Marcellus-Regular.ttf
         NSCameraUsageDescription: The booth takes the guests’ photos with the front camera.
         NSLocalNetworkUsageDescription: The booth’s photos go to the controller on this network.
         # Only the system's own HTTPS.

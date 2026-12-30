@@ -28,7 +28,6 @@ struct BoothApp: App {
 struct KioskView: View {
   @Environment(KioskModel.self) private var model
   @Environment(\.scenePhase) private var phase
-  @Environment(\.accessibilityReduceMotion) private var still
   @Namespace private var stage
 
   var body: some View {
@@ -38,7 +37,9 @@ struct KioskView: View {
         if model.client == nil {
           SetupScreen()
         } else if let snapshot = model.snapshot {
-          Group { screen(snapshot) }.transition(still ? .opacity : AnyTransition(.blurReplace)).environment(\.stage, stage)
+          // A plain fade: what is carried across stays sharp on its way, and a blur of the whole screen, glass and live camera
+          // and all, is more than a frame's work.
+          Group { screen(snapshot) }.transition(.opacity).environment(\.stage, stage)
           if !model.connected { reconnecting }
         } else {
           FindingScreen()
@@ -52,6 +53,10 @@ struct KioskView: View {
     .background { TouchWatcher { model.touched() } }
     .task(id: model.client?.base) { await model.follow() }
     .task { await model.watchForIdle() }
+    #if targetEnvironment(simulator)
+      .onChange(of: model.snapshot.map { String(String(describing: model.state.screen($0)).prefix { $0 != "(" }) }, initial: true) { _, now in FrameMeter.shared?.enter(now ?? "finding") }
+      .task { await FrameMeter.shared?.walk(model) }
+    #endif
     // The address may have been changed in Settings meanwhile.
     .onChange(of: phase) { _, now in if now == .active { model.readAddress() } }
   }

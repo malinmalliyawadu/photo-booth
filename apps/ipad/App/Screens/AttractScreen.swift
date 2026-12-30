@@ -48,20 +48,17 @@ struct AttractScreen: View {
 
   private var foot: some View {
     let name = snapshot.booth.eventName
-    let size = nameSize(name)
+    let paused = CopyBooth(snapshot).printsPaused
+    let column: CGFloat = paused ? 320 : 250
+    let room = screen.width - 96 - 80 - column
     return HStack(alignment: .bottom, spacing: 40) {
-      Text(name)
-        .font(.displayItalic(size.points))
-        .tracking(-0.5)
-        .lineSpacing(-size.points * 0.15)
+      Wordmark(name: name, size: coupleNames(name) == nil ? nameSize(name) : screen.clamp(64, vw: 8, 112), width: room, stacked: screen.isPortrait)
         .multilineTextAlignment(.leading)
-        .minimumScaleFactor(0.5)
-        .frame(maxWidth: size.points * size.measure, alignment: .leading)
         .shadow(color: .black.opacity(0.4), radius: 18, y: 4)
         .allowsHitTesting(false)
       Spacer(minLength: 0)
       VStack(alignment: .trailing, spacing: 20) {
-        if CopyBooth(snapshot).printsPaused {
+        if paused {
           Label(
             snapshot.qr.kind == "on" ? "Prints are paused for a moment. Your photos still go to the gallery." : "Prints are paused for a moment.",
             systemImage: "printer"
@@ -69,7 +66,7 @@ struct AttractScreen: View {
           .font(.title3)
           .foregroundStyle(Color.amber)
           .multilineTextAlignment(.trailing)
-          .frame(maxWidth: 320, alignment: .trailing)
+          .fixedSize(horizontal: false, vertical: true)
           .accessibilityIdentifier("prints-paused")
         } else {
           Text("Tap anywhere").font(.title3.weight(.medium)).padding(.trailing, 28)
@@ -79,19 +76,19 @@ struct AttractScreen: View {
           .accessibilityLabel("\(snapshot.booth.eventName). Begin")
           .accessibilityIdentifier("attract")
       }
-      .fixedSize(horizontal: true, vertical: false)
+      .frame(width: column, alignment: .trailing)
     }
     .padding(.horizontal, 48)
     .padding(.bottom, 40)
     .rise()
   }
 
-  /// The name as big as it can go beside Begin; a long one steps down and wraps.
-  private func nameSize(_ name: String) -> (points: CGFloat, measure: CGFloat) {
+  /// A name that is no couple's, as big as it can go beside Begin; a long one steps down and wraps.
+  private func nameSize(_ name: String) -> CGFloat {
     let longest = name.split(whereSeparator: \.isWhitespace).map(\.count).max() ?? 0
-    if name.count <= 16, longest <= 9 { return (screen.clamp(72, vw: 9.5, 136), 5.6) }
-    if name.count <= 28, longest <= 13 { return (screen.clamp(56, vw: 7, 100), 7) }
-    return (screen.clamp(44, vw: 5, 72), 9)
+    if name.count <= 16, longest <= 9 { return screen.clamp(72, vw: 9.5, 128) }
+    if name.count <= 28, longest <= 13 { return screen.clamp(56, vw: 7, 96) }
+    return screen.clamp(44, vw: 5, 72)
   }
 }
 

@@ -56,11 +56,13 @@ struct DeliverScreen: View {
   }
 
   private func tag(_ link: String) -> some View {
-    VStack(spacing: 20) {
+    // Big enough to scan from a step back, and in portrait still smaller than the print over it.
+    let side = min(screen.height * 0.31, screen.width * 0.34)
+    return VStack(spacing: 20) {
       VStack(spacing: 16) {
-        QRCode(text: link).frame(width: screen.height * 0.31, height: screen.height * 0.31)
+        QRCode(text: link).frame(width: side, height: side)
         Line().stroke(Color.velvet.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [4, 4])).frame(height: 1)
-        Label("Scan to keep them", systemImage: "qrcode").font(.displayItalic(30))
+        Label("Scan to keep them", systemImage: "qrcode").font(.display(30))
       }
       .foregroundStyle(Color.velvet)
       .padding(.horizontal, 28).padding(.top, 28).padding(.bottom, 24)
@@ -113,31 +115,38 @@ private struct PrintLine: View {
 
   @ViewBuilder private func line(_ text: String, _ icon: String, _ tone: Color) -> some View {
     Image(systemName: icon).foregroundStyle(tone)
-    Text(text).foregroundStyle(tone).multilineTextAlignment(.leading)
+    Text(text).foregroundStyle(tone).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
   }
 }
 
 /// Made on the iPad from the link itself, so it never waits on the network.
 struct QRCode: View {
   let text: String
+  @State private var image: CGImage?
 
   var body: some View {
-    if let image = Self.draw(text) {
-      Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
-        .accessibilityElement()
-        .accessibilityLabel("QR code for your photos")
-        .accessibilityIdentifier("qr")
+    Color.clear.overlay {
+      if let image {
+        Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
+          .accessibilityElement()
+          .accessibilityLabel("QR code for your photos")
+          .accessibilityIdentifier("qr")
+      }
     }
+    .task(id: text) { image = await Self.draw(text) }
   }
 
-  private static func draw(_ text: String) -> CGImage? {
+  private nonisolated static let context = CIContext()
+
+  @concurrent private static func draw(_ text: String) async -> CGImage? {
+    let (ink, paper) = await (CIColor(color: UIColor(Color.velvet)), CIColor(color: UIColor(Color.ivory)))
     let code = CIFilter.qrCodeGenerator()
     code.message = Data(text.utf8)
     code.correctionLevel = "M"
     let colours = CIFilter.falseColor()
     colours.inputImage = code.outputImage
-    colours.color0 = CIColor(color: UIColor(Color.velvet))
-    colours.color1 = CIColor(color: UIColor(Color.ivory))
-    return colours.outputImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
+    colours.color0 = ink
+    colours.color1 = paper
+    return colours.outputImage.flatMap { context.createCGImage($0, from: $0.extent) }
   }
 }

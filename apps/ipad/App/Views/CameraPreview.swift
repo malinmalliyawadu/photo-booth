@@ -17,7 +17,6 @@ struct CameraPreview: View {
   var body: some View {
     let ipad = model.snapshot?.booth.usesIPadCamera ?? true
     let camera = model.camera
-    let follower = model.follower
     let frame = ipad ? camera.frame : Extent(width: 3, height: 2)
     let crop = viewfinderCrop(frame: frame, slots: slots, shot: shot)
     let follows = ipad && camera.isLive && (prop != Prop.none || onPeople != nil)
@@ -25,10 +24,7 @@ struct CameraPreview: View {
         if ipad {
           LivePicture(hub: camera.hub, crop: crop, look: look)
           if prop != Prop.none {
-            FrameLayer(crop: crop) {
-              PropLayer(faces: follower.faces.map { ($0.id, $0.face) }, prop: prop, look: look, frame: frame)
-            }
-            .mirrored()
+            FrameLayer(crop: crop) { LiveProps(follower: model.follower, prop: prop, look: look, frame: frame) }.mirrored()
           }
         } else {
           OtherCamera()
@@ -42,8 +38,22 @@ struct CameraPreview: View {
     .task(id: follows) {
       if follows { await model.follower.follow(camera.hub) }
     }
-    .onChange(of: follower.faces.count, initial: true) { _, count in onPeople?(count) }
+    .background { if let onPeople { Headcount(follower: model.follower, onPeople: onPeople) } }
   }
+}
+
+/// The props on the faces as they move, redrawn by themselves: the faces
+/// change twenty times a second, and nothing around them does.
+private struct LiveProps: View {
+  let follower: FaceFollower
+  let prop: String, look: Look, frame: Extent
+  var body: some View { PropLayer(faces: follower.faces.map { ($0.id, $0.face) }, prop: prop, look: look, frame: frame) }
+}
+
+private struct Headcount: View {
+  let follower: FaceFollower
+  let onPeople: (Int) -> Void
+  var body: some View { Color.clear.onChange(of: follower.faces.count, initial: true) { _, count in onPeople(count) } }
 }
 
 /// In place of the picture when the booth shoots with another camera.

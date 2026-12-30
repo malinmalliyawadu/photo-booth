@@ -30,7 +30,7 @@ struct Ambience: View {
       Color.velvet
       switch light {
       case .camera where model.camera.isLive && model.snapshot?.booth.usesIPadCamera == true:
-        soft { box in LivePicture(hub: model.camera.hub, crop: coverCrop(frame: model.camera.frame, slot: box)) }
+        soft { box in LivePicture(hub: model.camera.hub, crop: coverCrop(frame: model.camera.frame, slot: box), every: 3) }
       case .photo(let path):
         soft { _ in BoothImage(path: path, covers: true) }
       default:
@@ -50,11 +50,11 @@ struct Ambience: View {
         .frame(width: w / 16, height: h / 16)
         .clipped()
         .blur(radius: 5, opaque: true)
+        .saturation(1.2)
         .scaleEffect(16 * 1.1)
         .position(x: w / 2, y: h / 2)
     }
     .clipped()
-    .saturation(1.2)
     .overlay { Color.velvet.opacity(0.62) }
   }
 }

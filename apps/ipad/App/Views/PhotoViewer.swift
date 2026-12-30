@@ -24,8 +24,8 @@ struct Inspected: Identifiable {
 }
 
 extension EnvironmentValues {
-  /// Pictures at the camera's own resolution, for looking closely.
-  @Entry var detailed = false
+  /// How big a picture is needed: the camera's own resolution for looking closely, a few pixels for a swatch.
+  @Entry var pictureSize = ImageStore.Size.screen
 }
 
 /// Photos filling the screen, to pinch, double-tap and swipe between. It
@@ -41,14 +41,13 @@ struct PhotoViewer<Actions: View>: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(KioskModel.self) private var model
   @State private var zoomed = false
-  /// How far down a finger has pulled the photo, to put it away.
-  @State private var pull: CGFloat = 0
+  @State private var pull = Pull()
 
   var body: some View {
     TabView(selection: $current) {
       ForEach(pages) { page in
         Zoomable(extent: page.extent, label: page.title, active: page.id == current, zoomed: $zoomed, onPull: pulled) {
-          page.picture.environment(\.detailed, true).environment(model)
+          page.picture.environment(\.pictureSize, .detailed).environment(model)
         }
         .ignoresSafeArea()
         .tag(page.id)
@@ -56,8 +55,7 @@ struct PhotoViewer<Actions: View>: View {
     }
     .tabViewStyle(.page(indexDisplayMode: .never))
     .ignoresSafeArea()
-    .offset(y: pull)
-    .scaleEffect(1 - min(0.12, pull / 4000))
+    .modifier(Pulled(pull: pull))
     .background { Color.velvet.ignoresSafeArea() }
     .overlay(alignment: .top) {
       HStack {
@@ -89,10 +87,19 @@ struct PhotoViewer<Actions: View>: View {
   static var glass: Glass { .regular.tint(Color.velvet.opacity(0.6)) }
 
   private func pulled(_ distance: CGFloat, _ letGo: Bool) {
-    guard letGo else { return pull = max(0, distance) }
-    withAnimation(.smooth(duration: 0.3)) { pull = 0 }
+    guard letGo else { return pull.distance = max(0, distance) }
+    withAnimation(.smooth(duration: 0.3)) { pull.distance = 0 }
     if distance > 140 { dismiss() }
   }
+}
+
+/// How far down a finger has pulled the photo, to put it away. Apart from
+/// the viewer, so following the finger moves the pages without making them again.
+@Observable private final class Pull { var distance: CGFloat = 0 }
+
+private struct Pulled: ViewModifier {
+  let pull: Pull
+  func body(content: Content) -> some View { content.offset(y: pull.distance).scaleEffect(1 - min(0.12, pull.distance / 4000)) }
 }
 
 /// The system's own pinch, pan and double tap over a picture fitted to the space.

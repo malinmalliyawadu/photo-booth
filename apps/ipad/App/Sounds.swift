@@ -3,40 +3,61 @@ import AVFoundation
 /// The booth's three sounds, synthesised to the web kiosk's own formulas
 /// (`kiosk/sounds.ts`): a tick for each second of the countdown, a shutter,
 /// and a two-note chime when the photos are in and when the print is out.
-final class Sounds {
+///
+/// Made and played on a queue of their own: starting the audio takes several
+/// frames, and the first tick is the moment the viewfinder is growing.
+nonisolated final class Sounds: @unchecked Sendable {
   /// The attendant's switch in Setup.
-  var enabled = true
+  @MainActor var enabled = true
 
   private static let rate = 48_000.0
-  private let engine = AVAudioEngine()
-  private let player = AVAudioPlayerNode()
-  private let format = AVAudioFormat(standardFormatWithSampleRate: Sounds.rate, channels: 1)!
-  private lazy var ticks = (sound: Self.tick(last: false), last: Self.tick(last: true))
-  private lazy var shutterSound = Self.shutter()
-  private lazy var chimeSound = Self.chime()
+  private let queue = DispatchQueue(label: "photo.booth.sounds", qos: .userInteractive)
 
-  init() {
-    engine.attach(player)
-    engine.connect(player, to: engine.mainMixerNode, format: format)
-  }
+  // Only touched on `queue`.
+  private var kit: Kit?
 
-  func tick(last: Bool) { play(last ? ticks.last : ticks.sound) }
-  func shutter() { play(shutterSound) }
-  func chime() { play(chimeSound) }
+  private struct Kit {
+    let engine = AVAudioEngine(), player = AVAudioPlayerNode()
+    let format = AVAudioFormat(standardFormatWithSampleRate: Sounds.rate, channels: 1)!
+    let tick = Sounds.tick(last: false), lastTick = Sounds.tick(last: true), shutter = Sounds.shutter(), chime = Sounds.chime()
 
-  private func play(_ samples: [Float]) {
-    guard enabled else { return }
-    if !engine.isRunning {
+    init() {
+      engine.attach(player)
+      engine.connect(player, to: engine.mainMixerNode, format: format)
+    }
+
+    func start() -> Bool {
+      if engine.isRunning { return true }
       // `.playback`, so the ringer switch does not silence the booth.
       try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
       try? AVAudioSession.sharedInstance().setActive(true)
-      guard (try? engine.start()) != nil else { return }
+      return (try? engine.start()) != nil
     }
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)), let channel = buffer.floatChannelData?[0] else { return }
-    for (i, sample) in samples.enumerated() { channel[i] = sample }
-    buffer.frameLength = AVAudioFrameCount(samples.count)
-    player.scheduleBuffer(buffer, at: nil, options: .interrupts)
-    player.play()
+  }
+
+  init() {
+    queue.async { [self] in
+      let kit = Kit()
+      _ = kit.start()
+      self.kit = kit
+    }
+  }
+
+  @MainActor func tick(last: Bool) { play(last ? \.lastTick : \.tick) }
+  @MainActor func shutter() { play(\.shutter) }
+  @MainActor func chime() { play(\.chime) }
+
+  @MainActor private func play(_ sound: KeyPath<Kit, [Float]> & Sendable) {
+    guard enabled else { return }
+    queue.async { [self] in
+      guard let kit, kit.start() else { return }
+      let samples = kit[keyPath: sound]
+      guard let buffer = AVAudioPCMBuffer(pcmFormat: kit.format, frameCapacity: AVAudioFrameCount(samples.count)), let channel = buffer.floatChannelData?[0] else { return }
+      for (i, sample) in samples.enumerated() { channel[i] = sample }
+      buffer.frameLength = AVAudioFrameCount(samples.count)
+      kit.player.scheduleBuffer(buffer, at: nil, options: .interrupts)
+      kit.player.play()
+    }
   }
 
   // MARK: The synthesis

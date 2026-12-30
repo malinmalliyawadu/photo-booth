@@ -192,7 +192,7 @@ takes the photos: **one kiosk at a time**.
   and the older reader. The looks are Core Image on sRGB values.
 - **Liquid Glass is for controls only** (buttons, panels, status lines),
   never glass on glass, and never on a photo or the camera. The controls are
-  the system's; Bodoni is for the big words and SF for everything else.
+  the system's; Marcellus is for the big words and SF for everything else.
   The room behind (`Ambience`) is a soft blur of the camera or the
   guests' photo, drawn once behind every screen. Hence iPadOS 26.
 - **Things carry from screen to screen** (`Carried`): the layout tapped
@@ -204,8 +204,24 @@ takes the photos: **one kiosk at a time**.
   is in there, so unlike the web, picking a photo is looking at it.
 - The simulator has no camera: `BOOTH_CAMERA_PHOTO` is a file to use in
   its place, and `BOOTH_URL` the booth's address (debug builds only).
-- Bodoni Moda is converted to TTF from the web's WOFF2 (`fonttools`),
-  because iOS does not load WOFF2.
+- **Marcellus, not the web kiosk's Bodoni Moda**: Bodoni's hairlines
+  vanish over a photo from a step back (a countdown "5" came apart into
+  two pieces). It is also the face of the wedding's invitation, so an event
+  named after a couple ("Ana & Bo", or "and") is set as their wordmark
+  (`Wordmark`, `coupleNames`): engraved capitals and a gold EB Garamond
+  ampersand, which is that one glyph's outline and not a second font. Any
+  other event name is set as typed. The name is still only admin's.
+- **Nothing a guest waits for runs on the main thread**: `LivePainter`
+  draws the camera straight from its own queue, `Artwork` decodes the props
+  and puts them in a look ahead of the screen that shows them, `Sounds`
+  starts the audio at launch, and the countdown's ring is one Core
+  Animation. Screens cross-fade; a full-screen blur over glass and a live
+  camera is more than a frame's work. A snapshot that only says the booth
+  is still there redraws nothing.
+- **Measuring it**: in the simulator `BOOTH_FRAMES` is a file `FrameMeter`
+  writes each screen's missed frames to, and `BOOTH_WALK=2` goes round the
+  kiosk twice by itself in the second layout (it takes real sessions, so
+  point it at a test booth). It sees the main thread, not the GPU.
 
 ## Props (`packages/core/src/faces.ts`, `props.ts`, `prop-art.ts`)
 

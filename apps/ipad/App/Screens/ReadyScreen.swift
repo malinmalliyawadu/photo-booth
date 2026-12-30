@@ -59,11 +59,12 @@ struct ReadyScreen: View {
       CameraPreview(slots: template.slots, shot: 1, prop: prop, onPeople: offers.poseIdeas ? { saw($0) } : nil)
         .clipShape(.rect(cornerRadius: Panel.radius))
         .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
-        .overlay(alignment: .bottom) { if offers.guestHost != nil { TagLine(tag: tag, onClear: { tag.clear() }).padding(14) } }
         .carried(.viewfinder)
         .carried(.layout(template.id))
         .layoutPriority(-1)
-      if offers.poseIdeas, ideas { posePlan.transition(.blurReplace) }
+      // Under the picture: over it, a wide layout's guests lost their shoulders to it.
+      if offers.guestHost != nil { TagLine(tag: tag, onClear: { tag.clear() }).frame(maxWidth: 640) }
+      if offers.poseIdeas, ideas { posePlan.transition(.opacity) }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
@@ -109,7 +110,7 @@ struct ReadyScreen: View {
           card {
             PoseFigure(pose: pose).frame(width: alone ? 64 : 48, height: alone ? 64 : 48)
             VStack(alignment: stacked ? .center : .leading, spacing: 4) {
-              Text("\(alone ? Text(verbatim: "") : Text("\(i + 1)  ").font(.display(20)).foregroundStyle(Color.gold))\(Text(pose.title).font(.displayItalic(alone ? 24 : 20)))")
+              Text("\(alone ? Text(verbatim: "") : Text("\(i + 1)  ").font(.display(20)).foregroundStyle(Color.gold))\(Text(pose.title).font(.display(alone ? 24 : 20)))")
                 .multilineTextAlignment(stacked ? .center : .leading)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
