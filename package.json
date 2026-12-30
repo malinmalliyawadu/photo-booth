@@ -23,6 +23,10 @@
     "e2e:ui": "playwright test --ui",
     "assets": "tsx scripts/make-sample-assets.ts",
     "icons": "tsx scripts/make-icons.ts",
+    "ipad": "apps/ipad/generate.sh",
+    "ipad:assets": "tsx scripts/make-ipad-assets.ts",
+    "ipad:testflight": "apps/ipad/testflight.sh",
+    "ipad:test": "swift test --package-path apps/ipad/BoothKit",
     "print:test": "pnpm --filter @booth/worker print:test"
   },
   "devDependencies": {

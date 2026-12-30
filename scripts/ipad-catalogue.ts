@@ -1,0 +1,183 @@
+/**
+ * What the iPad app takes from `packages/core`, as data: the looks, the
+ * props and where they sit on a face, the pose ideas and the timings, so
+ * the native kiosk and the web one read one catalogue. The parity cases
+ * are core's own answers for the arithmetic the app has to repeat in
+ * Swift; BoothKit's tests hold it to them.
+ *
+ * Pure: `make-ipad-assets.ts` writes the files, and the test beside this
+ * one fails when a change in core has not been written out.
+ */
+import {
+  FACES_HEADER,
+  FACE_GRACE_MS,
+  FILTERS,
+  GUEST_COPY_RESERVE,
+  GUEST_COPY_WINDOW_MS,
+  KIOSK_IDLE_MS,
+  MAX_FACES,
+  POSES,
+  PROPS,
+  PROP_IDS,
+  TIMEOUT_WARNING_MS,
+  copiesPaused,
+  copyRefusal,
+  coverCrop,
+  energyLadder,
+  faceCrop,
+  guestCode,
+  lookSteps,
+  applyLook,
+  placeProp,
+  planPoses,
+  printsPaused,
+  sessionLink,
+  timeoutWarning,
+  trackFaces,
+  viewfinderCrop,
+  type CopyBooth,
+  type CopySession,
+  type Face,
+  type TrackedFace,
+} from "../packages/core/src/index";
+
+export function catalogue() {
+  return {
+    filters: FILTERS.map(({ id, name, look }) => ({ id, name, look })),
+    props: PROPS.map(({ id, name, art, fit }) => ({ id, name, fit, art: art && { width: art.width, height: art.height } })),
+    poses: POSES,
+    timings: {
+      kioskIdleMs: KIOSK_IDLE_MS,
+      timeoutWarningMs: TIMEOUT_WARNING_MS,
+      faceGraceMs: FACE_GRACE_MS,
+      copyWindowMs: GUEST_COPY_WINDOW_MS,
+    },
+    copyReserve: GUEST_COPY_RESERVE,
+    maxFaces: MAX_FACES,
+    facesHeader: FACES_HEADER,
+  };
+}
+
+const LEVEL: Face = {
+  box: { x: 0.4, y: 0.25, width: 0.1, height: 0.13 },
+  eyes: [{ x: 0.43, y: 0.3 }, { x: 0.47, y: 0.3 }],
+  nose: { x: 0.45, y: 0.33 },
+  mouth: { x: 0.45, y: 0.36 },
+  score: 0.9,
+};
+const TILTED: Face = {
+  box: { x: 0.02, y: 0.05, width: 0.2, height: 0.22 },
+  eyes: [{ x: 0.08, y: 0.1 }, { x: 0.15, y: 0.14 }],
+  nose: { x: 0.11, y: 0.16 },
+  mouth: { x: 0.1, y: 0.2 },
+  score: 0.7,
+};
+const FRAMES = [
+  { width: 4032, height: 3024 },
+  { width: 1200, height: 1600 },
+];
+
+function moved(face: Face, dx: number, dy: number): Face {
+  const p = (q: { x: number; y: number }) => ({ x: q.x + dx, y: q.y + dy });
+  return { ...face, box: { ...face.box, ...p(face.box) }, eyes: [p(face.eyes[0]), p(face.eyes[1])], nose: p(face.nose), mouth: p(face.mouth) };
+}
+
+export function parity() {
+  const slots = [
+    { x: 0, y: 0, width: 660, height: 440, shot: 1 },
+    { x: 0, y: 0, width: 400, height: 900, shot: 1 },
+    { x: 0, y: 0, width: 500, height: 500, shot: 2 },
+  ];
+
+  const steps: { at: number; detected: Face[] }[] = [
+    { at: 0, detected: [LEVEL] },
+    { at: 50, detected: [moved(LEVEL, 0.001, 0), TILTED] },
+    { at: 100, detected: [moved(LEVEL, 0.03, 0.01)] },
+    { at: 440, detected: [moved(LEVEL, 0.03, 0.01)] },
+    { at: 460, detected: [] },
+    { at: 900, detected: [LEVEL] },
+  ];
+  let id = 0;
+  let followed: TrackedFace[] = [];
+  const tracking = steps.map((s) => {
+    followed = trackFaces(followed, s.detected, s.at, () => ++id);
+    return { ...s, tracked: followed };
+  });
+
+  const now = "2026-10-08T10:00:00.000Z";
+  const booth: CopyBooth = { guestCopyLimit: 1, paperLeft: 10, inkLeft: 10, pendingPrints: 0, printerDown: false };
+  const session: CopySession = { phase: "done", composed: true, deleted: false, createdAt: "2026-10-08T08:00:00.000Z", guestCopies: 0 };
+  const copies = [
+    { booth, session },
+    { booth: { ...booth, guestCopyLimit: 0 }, session },
+    { booth, session: { ...session, guestCopies: 1 } },
+    { booth: { ...booth, guestCopyLimit: 3 }, session: { ...session, guestCopies: 3 } },
+    { booth, session: { ...session, createdAt: "2026-10-07T09:59:59.000Z" } },
+    { booth, session: { ...session, composed: false } },
+    { booth, session: { ...session, phase: "failed" as const } },
+    { booth: { ...booth, printerDown: true }, session },
+    { booth: { ...booth, paperLeft: 0 }, session },
+    { booth: { ...booth, inkLeft: 4, pendingPrints: 2 }, session },
+  ];
+
+  const pixels = [
+    [0, 0, 0],
+    [255, 255, 255],
+    [128, 128, 128],
+    [220, 40, 30],
+    [30, 200, 90],
+    [12, 60, 240],
+    [214, 170, 140],
+  ];
+
+  return {
+    coverCrop: FRAMES.flatMap((frame) => slots.map((slot) => ({ frame, slot, crop: coverCrop(frame, slot) }))),
+    viewfinder: FRAMES.flatMap((frame) => [1, 2, 3].map((shot) => ({ frame, slots, shot, crop: viewfinderCrop(frame, slots, shot) }))),
+    placement: FRAMES.flatMap((frame) =>
+      [LEVEL, TILTED].flatMap((face) => PROP_IDS.map((prop) => ({ frame, face, prop, placed: placeProp(face, prop, frame) }))),
+    ),
+    faceCrop: FRAMES.flatMap((frame) => [LEVEL, TILTED].map((face) => ({ frame, face, aspect: 4 / 3, crop: faceCrop(face, frame, 4 / 3) }))),
+    looks: FILTERS.map(({ id, look }) => ({
+      id,
+      steps: lookSteps(look).length,
+      pixels: pixels.map((before) => {
+        const after = Uint8Array.from(before);
+        applyLook(after, 3, id);
+        return { before, after: [...after] };
+      }),
+    })),
+    tracking,
+    ladders: [1, 2, 3, 4, 6].map((shots) => ({ shots, ladder: energyLadder(shots) })),
+    poses: [null, 1, 2, 3].flatMap((people) => [1, 3, 4].flatMap((shots) => [0, 0.5, 0.999].map((random) => ({ people, shots, random, plan: planPoses(shots, people, () => random) })))),
+    copies: copies.map((c) => ({ ...c, now, refusal: copyRefusal(c.booth, c.session, new Date(now)), paused: copiesPaused(c.booth), printsPaused: printsPaused(c.booth) !== null })),
+    timeouts: [
+      { phase: "review" as const, timeoutAt: "2026-10-08T10:00:16.000Z" },
+      { phase: "review" as const, timeoutAt: "2026-10-08T10:00:14.200Z" },
+      { phase: "delivering" as const, timeoutAt: "2026-10-08T09:59:59.000Z" },
+      { phase: "composing" as const, timeoutAt: "2026-10-08T10:00:05.000Z" },
+      { phase: "review" as const, timeoutAt: null },
+    ].map((state) => ({ ...state, now, left: timeoutWarning(state, new Date(now)) })),
+    codes: [
+      ["https://wedding.example/i/abc", "wedding.example"],
+      ["  https://wedding.example/i/abc \n", "wedding.example"],
+      ["https://WEDDING.example/i/abc", "wedding.example"],
+      ["https://wedding.example:443/i/abc", "wedding.example"],
+      ["http://localhost:3999/i/abc", "localhost:3999"],
+      ["http://localhost/i/abc", "localhost:3999"],
+      ["https://evil.example/wedding.example", "wedding.example"],
+      ["https://wedding.example@evil.example/", "wedding.example"],
+      ["WIFI:S:venue;T:WPA;P:secret;;", "wedding.example"],
+      ["wedding.example/i/abc", "wedding.example"],
+      ["ftp://wedding.example/i/abc", "wedding.example"],
+      ["", "wedding.example"],
+      [`https://wedding.example/${"a".repeat(600)}`, "wedding.example"],
+    ].map(([text, host]) => ({ text: text!, host: host!, code: guestCode(text!, host!) })),
+    links: ["https://wedding.example/i/booth/{id}", "https://wedding.example/i/booth/", "https://wedding.example/i/booth"].map((template) => ({
+      template,
+      id: "abc123",
+      link: sessionLink(template, "abc123"),
+    })),
+  };
+}
+
+export const toJson = (value: unknown) => `${JSON.stringify(value, null, 1)}\n`;

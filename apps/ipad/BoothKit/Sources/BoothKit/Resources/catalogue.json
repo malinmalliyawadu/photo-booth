@@ -1,0 +1,539 @@
+{
+ "filters": [
+  {
+   "id": "colour",
+   "name": "Colour",
+   "look": {
+    "grayscale": 0,
+    "sepia": 0,
+    "saturate": 1,
+    "contrast": 1,
+    "brightness": 1
+   }
+  },
+  {
+   "id": "mono",
+   "name": "Black & white",
+   "look": {
+    "grayscale": 1,
+    "sepia": 0,
+    "saturate": 1,
+    "contrast": 1.08,
+    "brightness": 1.02
+   }
+  },
+  {
+   "id": "vintage",
+   "name": "Vintage",
+   "look": {
+    "grayscale": 0,
+    "sepia": 0.55,
+    "saturate": 1.1,
+    "contrast": 1.02,
+    "brightness": 1.04
+   }
+  },
+  {
+   "id": "faded",
+   "name": "Faded",
+   "look": {
+    "grayscale": 0,
+    "sepia": 0.15,
+    "saturate": 0.75,
+    "contrast": 0.88,
+    "brightness": 1.1
+   }
+  },
+  {
+   "id": "pop",
+   "name": "Pop",
+   "look": {
+    "grayscale": 0,
+    "sepia": 0,
+    "saturate": 1.45,
+    "contrast": 1.12,
+    "brightness": 1
+   }
+  }
+ ],
+ "props": [
+  {
+   "id": "none",
+   "name": "No props",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": 0
+    },
+    "width": 0,
+    "pin": {
+     "x": 0.5,
+     "y": 0.5
+    }
+   },
+   "art": null
+  },
+  {
+   "id": "crown",
+   "name": "Crown",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": -0.37
+    },
+    "width": 0.86,
+    "pin": {
+     "x": 0.5,
+     "y": 0.94
+    }
+   },
+   "art": {
+    "width": 240,
+    "height": 160
+   }
+  },
+  {
+   "id": "tiara",
+   "name": "Tiara",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": -0.4
+    },
+    "width": 0.95,
+    "pin": {
+     "x": 0.5,
+     "y": 0.9
+    }
+   },
+   "art": {
+    "width": 320,
+    "height": 150
+   }
+  },
+  {
+   "id": "flowers",
+   "name": "Flowers",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": -0.4
+    },
+    "width": 1.45,
+    "pin": {
+     "x": 0.5,
+     "y": 0.6
+    }
+   },
+   "art": {
+    "width": 300,
+    "height": 120
+   }
+  },
+  {
+   "id": "halo",
+   "name": "Halo",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": -0.9
+    },
+    "width": 0.9,
+    "pin": {
+     "x": 0.5,
+     "y": 0.5
+    }
+   },
+   "art": {
+    "width": 240,
+    "height": 80
+   }
+  },
+  {
+   "id": "tophat",
+   "name": "Top hat",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": -0.37
+    },
+    "width": 1.15,
+    "pin": {
+     "x": 0.5,
+     "y": 0.88
+    }
+   },
+   "art": {
+    "width": 200,
+    "height": 200
+   }
+  },
+  {
+   "id": "partyhat",
+   "name": "Party hat",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": -0.38
+    },
+    "width": 0.8,
+    "pin": {
+     "x": 0.5,
+     "y": 0.9
+    }
+   },
+   "art": {
+    "width": 200,
+    "height": 260
+   }
+  },
+  {
+   "id": "bunny",
+   "name": "Bunny ears",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": -0.6
+    },
+    "width": 1.5,
+    "pin": {
+     "x": 0.5,
+     "y": 0.72
+    }
+   },
+   "art": {
+    "width": 252,
+    "height": 160
+   }
+  },
+  {
+   "id": "hearts",
+   "name": "Hearts",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": 0.02
+    },
+    "width": 0.98,
+    "pin": {
+     "x": 0.5,
+     "y": 0.48
+    }
+   },
+   "art": {
+    "width": 260,
+    "height": 110
+   }
+  },
+  {
+   "id": "specs",
+   "name": "Specs",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": 0
+    },
+    "width": 0.98,
+    "pin": {
+     "x": 0.5,
+     "y": 0.52
+    }
+   },
+   "art": {
+    "width": 260,
+    "height": 100
+   }
+  },
+  {
+   "id": "mask",
+   "name": "Mask",
+   "fit": {
+    "to": "eyes",
+    "offset": {
+     "x": 0,
+     "y": 0
+    },
+    "width": 1.05,
+    "pin": {
+     "x": 0.5,
+     "y": 0.46
+    }
+   },
+   "art": {
+    "width": 300,
+    "height": 130
+   }
+  },
+  {
+   "id": "moustache",
+   "name": "Moustache",
+   "fit": {
+    "to": "mouth",
+    "offset": {
+     "x": 0,
+     "y": -0.1
+    },
+    "width": 0.64,
+    "pin": {
+     "x": 0.5,
+     "y": 0.4
+    }
+   },
+   "art": {
+    "width": 220,
+    "height": 76
+   }
+  },
+  {
+   "id": "bowtie",
+   "name": "Bow tie",
+   "fit": {
+    "to": "mouth",
+    "offset": {
+     "x": 0,
+     "y": 0.5
+    },
+    "width": 0.85,
+    "pin": {
+     "x": 0.5,
+     "y": 0.5
+    }
+   },
+   "art": {
+    "width": 260,
+    "height": 120
+   }
+  }
+ ],
+ "poses": [
+  {
+   "id": "smile",
+   "title": "Big smiles",
+   "hint": "The one for the mantelpiece.",
+   "people": 1,
+   "energy": 1
+  },
+  {
+   "id": "serious",
+   "title": "Dead serious",
+   "hint": "Not a flicker. Think passport photo.",
+   "people": 1,
+   "energy": 1
+  },
+  {
+   "id": "hips",
+   "title": "Hands on hips",
+   "hint": "Elbows out, like you own the place.",
+   "people": 1,
+   "energy": 1
+  },
+  {
+   "id": "thumbs",
+   "title": "Thumbs up",
+   "hint": "Both hands, right at the camera.",
+   "people": 1,
+   "energy": 1
+  },
+  {
+   "id": "glance",
+   "title": "Over the shoulder",
+   "hint": "Turn away, then look back at the camera.",
+   "people": 1,
+   "energy": 1
+  },
+  {
+   "id": "shoulder",
+   "title": "Shoulder to shoulder",
+   "hint": "Line up, arms around each other.",
+   "people": 2,
+   "energy": 1
+  },
+  {
+   "id": "lean",
+   "title": "Lean in",
+   "hint": "Heads together, fill the frame.",
+   "people": 2,
+   "energy": 1
+  },
+  {
+   "id": "cheek",
+   "title": "Cheek to cheek",
+   "hint": "As close as you can get.",
+   "people": 2,
+   "energy": 1
+  },
+  {
+   "id": "you",
+   "title": "Point at the camera",
+   "hint": "You. Yes, you.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "peace",
+   "title": "Peace signs",
+   "hint": "Up by your eyes, nineties style.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "kiss",
+   "title": "Blow a kiss",
+   "hint": "Hand to lips, then out to the camera.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "wink",
+   "title": "Wink",
+   "hint": "One eye, big grin.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "heart",
+   "title": "Make a heart",
+   "hint": "With your hands, or with a friend’s.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "shh",
+   "title": "Shh",
+   "hint": "Finger on your lips, eyes wide.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "cheers",
+   "title": "Cheers!",
+   "hint": "Raise whatever is in your hand.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "model",
+   "title": "Supermodel",
+   "hint": "Pout, hand on hip, chin down.",
+   "people": 1,
+   "energy": 2
+  },
+  {
+   "id": "point",
+   "title": "Point at each other",
+   "hint": "Blame the one who dragged you here.",
+   "people": 2,
+   "energy": 2
+  },
+  {
+   "id": "secret",
+   "title": "Whisper a secret",
+   "hint": "Hand cupped, the other one gasps.",
+   "people": 2,
+   "energy": 2
+  },
+  {
+   "id": "backs",
+   "title": "Back to back",
+   "hint": "Arms folded, eyes on the camera.",
+   "people": 2,
+   "energy": 2
+  },
+  {
+   "id": "gaze",
+   "title": "Look at each other",
+   "hint": "Not at the camera. At each other.",
+   "people": 2,
+   "energy": 2
+  },
+  {
+   "id": "shocked",
+   "title": "Shocked!",
+   "hint": "Hands on cheeks, mouth wide open.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "laugh",
+   "title": "Big laugh",
+   "hint": "Head back, laugh at the ceiling.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "jump",
+   "title": "Jump!",
+   "hint": "On the last tick. All of you.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "hands",
+   "title": "Hands in the air",
+   "hint": "Like the band just came back on.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "flex",
+   "title": "Flex",
+   "hint": "Biceps out, jaw set.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "silly",
+   "title": "Silliest face",
+   "hint": "Whatever you did when you were six.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "dance",
+   "title": "Dance",
+   "hint": "Freeze mid-move when it flashes.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "roar",
+   "title": "Roar",
+   "hint": "Claws out, teeth bared.",
+   "people": 1,
+   "energy": 3
+  },
+  {
+   "id": "hug",
+   "title": "Group hug",
+   "hint": "Everyone in. Squeeze.",
+   "people": 2,
+   "energy": 3
+  },
+  {
+   "id": "pile",
+   "title": "Pile in",
+   "hint": "Tallest at the back, everyone squeezed in.",
+   "people": 3,
+   "energy": 3
+  }
+ ],
+ "timings": {
+  "kioskIdleMs": 60000,
+  "timeoutWarningMs": 15000,
+  "faceGraceMs": 400,
+  "copyWindowMs": 86400000
+ },
+ "copyReserve": 2,
+ "maxFaces": 12,
+ "facesHeader": "x-booth-faces"
+}

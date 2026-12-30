@@ -1,0 +1,99 @@
+import BoothKit
+import ImageIO
+import SwiftUI
+
+/// The booth's pictures, decoded at screen size and kept for the evening.
+/// Everything under `/media` is immutable, so a URL is never fetched twice
+/// while it is in memory.
+final class ImageStore {
+  private let cache = NSCache<NSString, UIImage>()
+  private var loading: [NSString: Task<UIImage?, Never>] = [:]
+  private let session: URLSession
+  /// The longest side a picture is decoded at: a print filling an iPad.
+  private nonisolated static let longest = 1800
+  /// For looking closely: all a 12-megapixel camera has.
+  private nonisolated static let detailed = 4096
+
+  init() {
+    cache.totalCostLimit = 300 << 20
+    let configuration = URLSessionConfiguration.default
+    configuration.timeoutIntervalForRequest = 15
+    session = URLSession(configuration: configuration)
+  }
+
+  func cached(_ url: URL, look: Look = .unchanged, detailed: Bool = false) -> UIImage? { cache.object(forKey: key(url, look, detailed)) }
+
+  /// The picture in a look; the plain one is fetched once and each look made from it.
+  func image(_ url: URL, look: Look = .unchanged, detailed: Bool = false) async -> UIImage? {
+    if let image = cached(url, look: look, detailed: detailed) { return image }
+    if look == .unchanged { return await plain(url, detailed) }
+    guard let plain = await plain(url, detailed)?.cgImage, let image = await Self.apply(look, to: plain) else { return nil }
+    keep(image, key(url, look, detailed))
+    return image
+  }
+
+  private func plain(_ url: URL, _ detailed: Bool) async -> UIImage? {
+    let name = key(url, .unchanged, detailed)
+    if let image = cache.object(forKey: name) { return image }
+    if let task = loading[name] { return await task.value }
+    let task = Task { [session] in await Self.load(url, session, longest: detailed ? Self.detailed : Self.longest) }
+    loading[name] = task
+    let image = await task.value
+    loading[name] = nil
+    if let image { keep(image, name) }
+    return image
+  }
+
+  private func key(_ url: URL, _ look: Look, _ detailed: Bool) -> NSString { "\(look.hashValue) \(detailed) \(url.absoluteString)" as NSString }
+
+  private func keep(_ image: UIImage, _ key: NSString) { cache.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4)) }
+
+  @concurrent private static func apply(_ look: Look, to image: CGImage) async -> UIImage? { Looks.apply(look, to: image).map { UIImage(cgImage: $0) } }
+
+  @concurrent private static func load(_ url: URL, _ session: URLSession, longest: Int) async -> UIImage? {
+    guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200,
+      let source = CGImageSourceCreateWithData(data as CFData, nil)
+    else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true,
+      kCGImageSourceThumbnailMaxPixelSize: longest,
+    ]
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
+  }
+}
+
+/// A picture from the booth, stretched to its frame, or cropped to cover it.
+struct BoothImage: View {
+  let path: String
+  var look = Look.unchanged
+  var covers = false
+  @Environment(KioskModel.self) private var model
+  @Environment(\.detailed) private var detailed
+  @State private var loaded: (path: String, image: UIImage)?
+
+  private struct Wanted: Equatable { let url: URL?, look: Look, detailed: Bool }
+
+  var body: some View {
+    let url = model.client?.url(path)
+    // Until a new look is ready the photo stays in the old one, rather than blinking.
+    let image = url.flatMap { (detailed ? model.images.cached($0, look: look, detailed: true) : nil) ?? model.images.cached($0, look: look) } ?? (loaded?.path == path ? loaded?.image : nil)
+    Color.clear
+      .overlay {
+        if let image {
+          if covers { Image(uiImage: image).resizable().scaledToFill() } else { Image(uiImage: image).resizable() }
+        }
+      }
+      .clipped()
+      .task(id: Wanted(url: url, look: look, detailed: detailed)) {
+        guard let url else { return }
+        // A blip on the Wi-Fi must not leave a hole in the print.
+        while !Task.isCancelled {
+          if let image = await model.images.image(url, look: look, detailed: detailed) {
+            loaded = (path, image)
+            return
+          }
+          try? await Task.sleep(for: .seconds(2))
+        }
+      }
+  }
+}
