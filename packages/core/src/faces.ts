@@ -20,6 +20,25 @@ export interface Point {
   y: number;
 }
 
+/**
+ * A head, hair and all, in widths of its own face (`box.width`): how wide
+ * it is at the hairline, and how far its top is above the eyes. Ratios,
+ * so they hold as a guest steps nearer.
+ */
+export interface Head {
+  width: number;
+  top: number;
+}
+
+/** The head the props' fits are drawn for, and what a face with none measured is taken to have. */
+export const TYPICAL_HEAD: Head = { width: 0.97, top: 0.66 };
+
+/** How much smaller or bigger than typical a hat goes, so a bad measurement is never a silly hat. */
+export const HEAD_SCALE = { least: 0.8, most: 1.3 };
+
+/** How far a followed guest's head moves to each new measurement: heads do not change, so it is all noise. */
+export const HEAD_SETTLE = 0.3;
+
 export interface Face {
   /** Around the face, from brow to chin and cheek to cheek. */
   box: { x: number; y: number; width: number; height: number };
@@ -37,6 +56,11 @@ export interface Face {
    * same one wherever they stand. Missing on faces from before it was kept.
    */
   seat?: number;
+  /**
+   * The iPad app measures it from the guest's outline. Missing from the
+   * web kiosk, and where the outline does not say (two heads touching).
+   */
+  head?: Head;
 }
 
 /** The header the kiosk sends a photo's faces in, as JSON, with the photo as the body. */
@@ -110,6 +134,7 @@ export function parseFaces(value: unknown): Face[] | null {
       mouth: point(mouth!),
       score: v.score,
       ...(isSeat(v.seat) ? { seat: v.seat } : {}),
+      ...(isHead(v.head) ? { head: { width: v.head.width, top: v.head.top } } : {}),
     });
   }
   return faces;
@@ -189,17 +214,21 @@ export function trackFaces(followed: readonly TrackedFace[], detected: readonly 
  * The faces found in a photo, each with the seat of the guest the live
  * preview was following there. One it was not following takes the lowest
  * seat free, so with nobody followed they are seated from the frame's
- * left.
+ * left. A followed guest's head comes with them: it is many measurements
+ * rather than one, and the hat they posed in is the size that prints.
  */
 export function seatFaces(faces: readonly Face[], followed: readonly TrackedFace[]): Face[] {
   const free = new Set(followed);
   const known = faces.map((face) => {
     const nearest = nearestFollowed(face, free);
     if (nearest) free.delete(nearest.was);
-    return nearest?.was.seat ?? null;
+    return nearest?.was ?? null;
   });
-  const seats = new Set(known.filter((seat) => seat !== null));
-  return faces.map((face, i) => ({ ...face, seat: known[i] ?? takeSeat(seats) }));
+  const seats = new Set(known.flatMap((was) => (was ? [was.seat] : [])));
+  return faces.map((face, i) => {
+    const head = known[i]?.face.head ?? face.head;
+    return { ...face, seat: known[i]?.seat ?? takeSeat(seats), ...(head ? { head } : {}) };
+  });
 }
 
 /** The nearest face still free whose eyes are within one face width. */
@@ -222,9 +251,13 @@ function takeSeat(taken: Set<number>): number {
   return seat;
 }
 
-/** `from` moved `alpha` of the way to `to`. */
+/** `from` moved `alpha` of the way to `to`; the head, which only seems to change, by `HEAD_SETTLE`. */
 export function blendFaces(from: Face, to: Face, alpha: number): Face {
   const mix = (a: number, b: number) => a + (b - a) * alpha;
+  const was = from.head ?? TYPICAL_HEAD;
+  const head = to.head
+    ? { width: was.width + (to.head.width - was.width) * HEAD_SETTLE, top: was.top + (to.head.top - was.top) * HEAD_SETTLE }
+    : from.head;
   const mixPoint = (a: Point, b: Point) => ({ x: mix(a.x, b.x), y: mix(a.y, b.y) });
   return {
     box: {
@@ -237,6 +270,7 @@ export function blendFaces(from: Face, to: Face, alpha: number): Face {
     nose: mixPoint(from.nose, to.nose),
     mouth: mixPoint(from.mouth, to.mouth),
     score: to.score,
+    ...(head ? { head } : {}),
   };
 }
 
@@ -260,6 +294,10 @@ function near(v: unknown): boolean {
 /** Guests come and go in front of the camera, so a seat can be past `MAX_FACES`; not by this much. */
 function isSeat(v: unknown): v is number {
   return Number.isInteger(v) && (v as number) >= 0 && (v as number) < 100;
+}
+
+function isHead(v: unknown): v is Head {
+  return isRecord(v) && [v.width, v.top].every((n) => typeof n === "number" && n > 0 && n < 5);
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

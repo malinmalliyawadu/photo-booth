@@ -14,12 +14,15 @@ import {
   FILTERS,
   GUEST_COPY_RESERVE,
   GUEST_COPY_WINDOW_MS,
+  HEAD_SCALE,
+  HEAD_SETTLE,
   KIOSK_IDLE_MS,
   MAX_FACES,
   POSES,
   PROPS,
   PROP_IDS,
   TIMEOUT_WARNING_MS,
+  TYPICAL_HEAD,
   copiesPaused,
   copyRefusal,
   coverCrop,
@@ -58,6 +61,7 @@ export function catalogue() {
     },
     copyReserve: GUEST_COPY_RESERVE,
     maxFaces: MAX_FACES,
+    head: { typical: TYPICAL_HEAD, scale: HEAD_SCALE, settle: HEAD_SETTLE },
     facesHeader: FACES_HEADER,
   };
 }
@@ -76,6 +80,10 @@ const TILTED: Face = {
   mouth: { x: 0.1, y: 0.2 },
   score: 0.7,
 };
+/** A big head of hair on the level face, a bald one on the tilted, and one past what a hat goes to. */
+const HAIRY: Face = { ...LEVEL, head: { width: 1.08, top: 0.7 } };
+const BALD: Face = { ...TILTED, head: { width: 0.76, top: 0.53 } };
+const HUGE: Face = { ...LEVEL, head: { width: 1.9, top: 1.3 } };
 const FRAMES = [
   { width: 4032, height: 3024 },
   { width: 1200, height: 1600 },
@@ -97,7 +105,8 @@ export function parity() {
     { at: 0, detected: [LEVEL] },
     { at: 50, detected: [moved(LEVEL, 0.001, 0), TILTED] },
     { at: 100, detected: [moved(LEVEL, 0.03, 0.01)] },
-    { at: 440, detected: [moved(LEVEL, 0.03, 0.01)] },
+    { at: 440, detected: [moved(HAIRY, 0.03, 0.01)] },
+    { at: 450, detected: [moved(LEVEL, 0.03, 0.01)] },
     { at: 460, detected: [] },
     { at: 900, detected: [LEVEL] },
   ];
@@ -138,12 +147,13 @@ export function parity() {
     coverCrop: FRAMES.flatMap((frame) => slots.map((slot) => ({ frame, slot, crop: coverCrop(frame, slot) }))),
     viewfinder: FRAMES.flatMap((frame) => [1, 2, 3].map((shot) => ({ frame, slots, shot, crop: viewfinderCrop(frame, slots, shot) }))),
     placement: FRAMES.flatMap((frame) =>
-      [LEVEL, TILTED].flatMap((face) => PROP_IDS.map((prop) => ({ frame, face, prop, placed: placeProp(face, prop, frame) }))),
+      [LEVEL, TILTED, HAIRY, BALD, HUGE].flatMap((face) => PROP_IDS.map((prop) => ({ frame, face, prop, placed: placeProp(face, prop, frame) }))),
     ),
     seating: [
       { followed: tracking[2]!.tracked, faces: [TILTED, moved(LEVEL, 0.02, 0), moved(LEVEL, 0.3, 0)] },
       { followed: tracking[1]!.tracked, faces: [moved(LEVEL, -0.3, 0), LEVEL] },
-      { followed: [], faces: [TILTED, LEVEL] },
+      { followed: tracking[4]!.tracked, faces: [BALD, moved(LEVEL, 0.03, 0)] },
+      { followed: [], faces: [TILTED, HAIRY] },
     ].map((c) => ({ ...c, seated: seatFaces(c.faces, c.followed) })),
     wearing: [undefined, 0, 1, 2, 5].flatMap((seat) =>
       [1, 2, 3].flatMap((shot) =>

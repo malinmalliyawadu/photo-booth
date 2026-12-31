@@ -59,7 +59,7 @@ describe("the catalogue", () => {
   it("has artwork for every prop, as an SVG whose viewBox matches its size", () => {
     for (const { id, art } of PROPS.filter((p) => p.id !== DEFAULT_PROP)) {
       expect(art, id).not.toBeNull();
-      expect(art!.svg).toContain(`viewBox="0 0 ${art!.width} ${art!.height}"`);
+      expect(art!.svg).toMatch(new RegExp(`viewBox="\\d+ \\d+ ${art!.width} ${art!.height}"`));
       // librsvg and Safari draw these alike; text and filters they do not.
       expect(art!.svg).not.toMatch(/<text|<filter|<image|font-family/);
     }
@@ -189,6 +189,19 @@ describe("placeProp", () => {
     expect(big.width).toBeCloseTo(small.width * 2);
     expect(big.x).toBeCloseTo(small.x * 2);
     expect(big.y).toBeCloseTo(small.y * 2);
+  });
+
+  it("sizes what is worn on the head by the head, and nothing else", () => {
+    const big: Face = { ...FACE, head: { width: 0.97 * 1.1, top: 0.66 * 1.2 } };
+    const { fit } = propById("crown");
+    const usual = placeProp(FACE, "crown", FRAME)!;
+    const crown = placeProp(big, "crown", FRAME)!;
+    expect(crown.width).toBeCloseTo(usual.width * 1.1);
+    // The pin rises with the top of the head; the artwork grows about it.
+    const pinned = (p: { y: number; height: number }) => p.y - (0.5 - fit.pin.y) * p.height;
+    expect(pinned(crown) - 300).toBeCloseTo((pinned(usual) - 300) * 1.2);
+    expect(placeProp(big, "shades", FRAME)).toEqual(placeProp(FACE, "shades", FRAME));
+    expect(placeProp({ ...FACE, head: { width: 4, top: 0.1 } }, "crown", FRAME)!.width).toBeCloseTo(usual.width * 1.3);
   });
 
   it("turns with the head, about the face rather than about the artwork", () => {

@@ -6,6 +6,10 @@
  *
  * Nothing in a prop may read one way only: a guest who flips the photo
  * flips the props with it.
+ *
+ * The props drawn elsewhere (Quiver, an editor) are SVG files in
+ * `packages/core/art`, which `pnpm props` checks, crops and writes to
+ * `prop-art-files.ts`; the rest are drawn here.
  */
 
 export interface Art {
@@ -28,37 +32,6 @@ const PEARL = `
     <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1e8da"/><stop offset="1" stop-color="#b9a68b"/>
   </radialGradient>`;
 const GOLD_EDGE = "#6f4c1b";
-
-/** A gold crown with pearls on its points and a garnet at the front. */
-export const CROWN = art(
-  240,
-  160,
-  `<defs>${GOLD}${PEARL}
-    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f6dc95"/><stop offset=".5" stop-color="#c89a47"/><stop offset="1" stop-color="#82581c"/>
-    </linearGradient>
-    <radialGradient id="garnet" cx=".35" cy=".3" r=".8">
-      <stop offset="0" stop-color="#ff9cb0"/><stop offset=".4" stop-color="#b3163f"/><stop offset="1" stop-color="#4d0315"/>
-    </radialGradient>
-  </defs>
-  <path d="M16 150 L16 120 L26 52 L52 98 L74 38 L99 94 L120 18 L141 94 L166 38 L188 98 L214 52 L224 120 L224 150 Z"
-    fill="url(#gold)" stroke="${GOLD_EDGE}" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M120 30 L132 90 L120 84 L108 90 Z" fill="#fff4c9" opacity=".45"/>
-  <path d="M74 50 L88 92 L76 88 Z M166 50 L152 92 L164 88 Z" fill="#fff4c9" opacity=".35"/>
-  <rect x="11" y="116" width="218" height="38" rx="6" fill="url(#band)" stroke="${GOLD_EDGE}" stroke-width="3"/>
-  <rect x="17" y="121" width="206" height="4" rx="2" fill="#fff4c9" opacity=".7"/>
-  <ellipse cx="120" cy="135" rx="15" ry="11" fill="url(#garnet)" stroke="${GOLD_EDGE}" stroke-width="2.5"/>
-  <ellipse cx="115" cy="131" rx="5" ry="3" fill="#ffffff" opacity=".55"/>
-  <circle cx="44" cy="135" r="7" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="1.5"/>
-  <circle cx="80" cy="135" r="7" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="1.5"/>
-  <circle cx="160" cy="135" r="7" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="1.5"/>
-  <circle cx="196" cy="135" r="7" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="1.5"/>
-  <circle cx="26" cy="48" r="10" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="2"/>
-  <circle cx="74" cy="34" r="10" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="2"/>
-  <circle cx="120" cy="13" r="11" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="2"/>
-  <circle cx="166" cy="34" r="10" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="2"/>
-  <circle cx="214" cy="48" r="10" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="2"/>`,
-);
 
 /** Roses, ivory buds and leaves along a gentle arc, worn at the hairline. */
 export const FLOWERS = (() => {

@@ -18,8 +18,12 @@ nonisolated enum FaceFinder {
   private static let log = Logger(subsystem: "photo.booth", category: "faces")
 
   /// The faces in a live frame; nil when Vision fails, which costs the props and nothing else.
-  @concurrent static func faces(in frame: CameraFrame) async -> [Face]? {
-    find(VNImageRequestHandler(cvPixelBuffer: frame.buffer, orientation: .up)).map { chosenFaces($0.map(face)) }
+  /// Measuring their heads for the hats is the slow part, so not every frame has to.
+  @concurrent static func faces(in frame: CameraFrame, heads: Bool) async -> [Face]? {
+    let handler = VNImageRequestHandler(cvPixelBuffer: frame.buffer, orientation: .up)
+    guard let found = find(handler).map({ chosenFaces($0.map(face)) }) else { return nil }
+    guard heads else { return found }
+    return measured(found, handler, frame: Extent(width: Double(CVPixelBufferGetWidth(frame.buffer)), height: Double(CVPixelBufferGetHeight(frame.buffer))))
   }
 
   /// The faces in a photo, as fractions of it the right way up, and how they came out.
@@ -32,7 +36,7 @@ nonisolated enum FaceFinder {
     guard let seen = find(handler) else { return nil }
     let size = CGSize(width: image.width, height: image.height)
     return SeenPhoto(
-      faces: chosenFaces(seen.map(face)),
+      faces: measured(chosenFaces(seen.map(face)), handler, frame: Extent(width: size.width, height: size.height)),
       frame: BurstFrame(guests: seen.map { .init(box: box($0), eyes: openness($0, in: size)) }, quality: quality(handler, seen)))
   }
 
@@ -41,6 +45,7 @@ nonisolated enum FaceFinder {
     let blank = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 256, height: 256))
     let handler = VNImageRequestHandler(ciImage: blank)
     _ = find(handler)
+    _ = people(handler)
     _ = quality(handler, [VNFaceObservation(boundingBox: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))])
   }
 
@@ -66,6 +71,43 @@ nonisolated enum FaceFinder {
     try? handler.perform([request])
     let marks = (request.results ?? []).compactMap(\.faceCaptureQuality).map(Double.init)
     return marks.isEmpty ? nil : marks.reduce(0, +) / Double(marks.count)
+  }
+
+  /// The faces with their heads measured from the guests' outline, where it says.
+  private static func measured(_ faces: [Face], _ handler: VNImageRequestHandler, frame: Extent) -> [Face] {
+    guard !faces.isEmpty, let mask = people(handler) else { return faces }
+    return faces.map { face in
+      var face = face
+      face.head = measureHead(face, in: mask, frame: frame)
+      return face
+    }
+  }
+
+  /// The guests cut out from the room. Balanced, since on the fast one's
+  /// small mask a head at the back of a group is twenty points wide.
+  private static func people(_ handler: VNImageRequestHandler) -> PeopleMask? {
+    #if targetEnvironment(simulator)
+      return nil  // It fails there, or cuts out nobody.
+    #else
+      let request = VNGeneratePersonSegmentationRequest()
+      request.qualityLevel = .balanced
+      request.outputPixelFormat = kCVPixelFormatType_OneComponent8
+      do {
+        try handler.perform([request])
+      } catch {
+        log.error("Cutting out the guests failed: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
+      guard let buffer = request.results?.first?.pixelBuffer else { return nil }
+      CVPixelBufferLockBaseAddress(buffer, .readOnly)
+      defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+      guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+      let (width, height, stride) = (CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), CVPixelBufferGetBytesPerRow(buffer))
+      var values: [UInt8] = []
+      values.reserveCapacity(width * height)
+      for y in 0..<height { values.append(contentsOf: UnsafeRawBufferPointer(start: base + y * stride, count: width)) }
+      return PeopleMask(width: width, height: height, values: values)
+    #endif
   }
 
   private static func find(_ handler: VNImageRequestHandler) -> [VNFaceObservation]? {
@@ -144,6 +186,9 @@ final class FaceFollower {
   @ObservationIgnored private var tracker = FaceTracker()
   @ObservationIgnored private var at = 0.0
 
+  /// Heads do not change, so they are looked at this often and not in every frame.
+  private static let measureEvery = 0.25
+
   /// Whether the faces followed are still the guests in front of the camera.
   private var isFresh: Bool { ProcessInfo.processInfo.systemUptime - at < 1 }
 
@@ -153,12 +198,16 @@ final class FaceFollower {
   /// Follows until cancelled, about twenty times a second or as fast as Vision goes.
   func follow(_ hub: FrameHub) async {
     var seen = -1
+    var measured = 0.0
     // One follower for every screen, so a prop stays on as the viewfinder grows from one to the next. Faces from a while ago do not.
     if !isFresh { stop() }
     while !Task.isCancelled {
       if let frame = hub.current, frame.number != seen {
         seen = frame.number
-        let found = await FaceFinder.faces(in: frame) ?? []
+        let now = ProcessInfo.processInfo.systemUptime
+        let measuring = now - measured >= Self.measureEvery
+        if measuring { measured = now }
+        let found = await FaceFinder.faces(in: frame, heads: measuring) ?? []
         if Task.isCancelled { break }
         at = ProcessInfo.processInfo.systemUptime
         tracker.update(found, now: at * 1000)

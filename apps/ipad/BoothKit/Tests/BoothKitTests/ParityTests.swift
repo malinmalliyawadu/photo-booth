@@ -39,6 +39,11 @@ private struct Parity: Decodable {
 private func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-6 }
 private func close(_ a: Crop, _ b: Crop) -> Bool { close(a.x, b.x) && close(a.y, b.y) && close(a.width, b.width) && close(a.height, b.height) }
 
+private func close(_ a: Head?, _ b: Head?) -> Bool {
+  guard let a, let b else { return a == nil && b == nil }
+  return close(a.width, b.width) && close(a.top, b.top)
+}
+
 struct ParityTests {
   private let core: Parity
   init() throws { core = try Parity.load() }
@@ -84,6 +89,7 @@ struct ParityTests {
       #expect(tracker.faces.map(\.seat) == step.tracked.map(\.seat))
       for (got, want) in zip(tracker.faces, step.tracked) {
         #expect(close(got.face.box, want.face.box) && close(got.face.eyes[0].x, want.face.eyes[0].x) && close(got.face.mouth.y, want.face.mouth.y) && got.seenAt == want.seenAt)
+        #expect(close(got.face.head, want.face.head))
       }
     }
   }
@@ -91,7 +97,9 @@ struct ParityTests {
   @Test func `gives each guest in a mix what the print does`() {
     for c in core.seating {
       let tracker = FaceTracker(following: c.followed.map { TrackedFace(id: $0.id, seat: $0.seat, face: $0.face, seenAt: $0.seenAt) })
-      #expect(tracker.seated(c.faces).map(\.seat) == c.seated.map(\.seat))
+      let seated = tracker.seated(c.faces)
+      #expect(seated.map(\.seat) == c.seated.map(\.seat))
+      #expect(zip(seated, c.seated).allSatisfy { close($0.head, $1.head) })
     }
     for c in core.wearing { #expect(PropsWorn(c.prop, mix: c.mix).wears(c.seat, index: c.index, shot: c.shot) == c.wears) }
   }
