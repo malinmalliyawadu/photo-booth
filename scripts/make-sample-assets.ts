@@ -1,19 +1,17 @@
 /**
  * Generates stand-in artwork so the booth runs with no hardware and no
  * Canva: four layouts under templates/ with magenta slots exactly as a
- * Canva export would carry them, and eight sample photos the fake camera
- * returns. The real templates replace the PNGs; the script stays for
- * anyone who clones the repo.
+ * Canva export would carry them, and the eight sample photos the fake
+ * camera returns (drawn by sample-photos.ts). The real templates replace
+ * the PNGs; the script stays for anyone who clones the repo.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { samplePhotos } from "./sample-photos";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const TEMPLATES = path.join(ROOT, "templates");
-const SAMPLES = path.join(ROOT, "packages/worker/samples");
-// The kiosk's layout picker and the admin preview show the same photos.
-const PUBLIC_SAMPLES = path.join(ROOT, "apps/booth/public/samples");
 
 const W = 1748;
 const H = 1181;
@@ -161,35 +159,5 @@ async function templates() {
   }
 }
 
-async function samples() {
-  await mkdir(SAMPLES, { recursive: true });
-  await mkdir(PUBLIC_SAMPLES, { recursive: true });
-  const palettes = [
-    ["#f7b267", "#f4845f"],
-    ["#5c7aea", "#a0c4ff"],
-    ["#2a9d8f", "#e9c46a"],
-    ["#e76f51", "#f4a261"],
-    ["#8d99ae", "#edf2f4"],
-    ["#b56576", "#eaac8b"],
-    ["#355070", "#6d597a"],
-    ["#43aa8b", "#90be6d"],
-  ];
-  for (let i = 0; i < palettes.length; i++) {
-    const [a, b] = palettes[i]!;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200" viewBox="0 0 1800 1200">
-      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
-      <rect width="1800" height="1200" fill="url(#g)"/>
-      <circle cx="${600 + i * 80}" cy="${500 + (i % 3) * 60}" r="260" fill="#ffffff" fill-opacity="0.18"/>
-      <circle cx="${1200 - i * 60}" cy="${700 - (i % 2) * 120}" r="180" fill="#000000" fill-opacity="0.08"/>
-      <text x="900" y="680" text-anchor="middle" font-family="Georgia, serif" font-size="420" fill="#ffffff" fill-opacity="0.9">${i + 1}</text>
-      <text x="900" y="800" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="48" letter-spacing="12" fill="#ffffff" fill-opacity="0.8">SAMPLE SHOT</text>
-    </svg>`;
-    const file = path.join(SAMPLES, `sample-${i + 1}.jpg`);
-    await sharp(Buffer.from(svg)).jpeg({ quality: 88 }).toFile(file);
-    await sharp(Buffer.from(svg)).resize({ width: 600 }).jpeg({ quality: 80 }).toFile(path.join(PUBLIC_SAMPLES, `sample-${i + 1}.jpg`));
-    console.log("wrote", path.relative(ROOT, file));
-  }
-}
-
 await templates();
-await samples();
+await samplePhotos();
