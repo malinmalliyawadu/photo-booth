@@ -6,7 +6,6 @@ export * from "./filters";
 export * from "./gallery";
 export * from "./guests";
 export * from "./ipp";
-export * from "./kiosk-capture";
 export * from "./pose-art";
 export * from "./poses";
 export * from "./print";

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Makes a private certificate authority and issues a certificate from
-# it for `pnpm dev`, which serves HTTPS with these files: Safari refuses
-# getUserMedia outside a secure context, so the kiosk's camera needs
-# HTTPS even in development. At the venue the booth is served by
+# it for `pnpm dev`, which serves HTTPS with these files, as the
+# booth is served for real. At the venue the booth is served by
 # `tailscale serve` with Tailscale's certificate instead (ops/tailscale.sh),
 # and the iPad installs nothing.
 #

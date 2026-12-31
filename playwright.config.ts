@@ -10,8 +10,8 @@ try {
 }
 
 /**
- * The kiosk's happy path against the real app, worker and Postgres,
- * over the same HTTPS the iPad uses. Both processes are started here
+ * The booth's API as the iPad app uses it, the admin page and the TV,
+ * against the real app, worker and Postgres. Both processes are started here
  * when they are not already running, so `pnpm e2e` works from a cold
  * checkout once `docker compose up -d` has a database.
  */
@@ -32,7 +32,7 @@ export default defineConfig({
     baseURL: BASE_URL,
     ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
-    ...devices["iPad Pro 11 landscape"],
+    ...devices["Desktop Safari"],
   },
   // Started in order, each once the one before answers. The worker goes
   // first because it migrates and seeds, and the app's snapshot fails
@@ -46,8 +46,8 @@ export default defineConfig({
     },
     {
       command: "pnpm --filter @booth/booth dev",
-      // Switches the reading of guests' codes on; guests.spec.ts answers for the gallery, so nothing is asked of this address.
-      env: { GALLERY_GUEST_URL: "https://gallery.test/api/booth/guests", GALLERY_SYNC_TOKEN: "e2e-token" },
+      // Switches the reading of guests' codes on; guests.spec.ts is the gallery at this address.
+      env: { GALLERY_GUEST_URL: "http://localhost:3998/api/booth/guests", GALLERY_SYNC_TOKEN: "e2e-token" },
       url: `${BASE_URL}/api/snapshot`,
       ignoreHTTPSErrors: true,
       reuseExistingServer: true,

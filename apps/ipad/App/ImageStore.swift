@@ -30,21 +30,25 @@ final class ImageStore {
 
   /// The picture in a look; the plain one is fetched once and each look made from it.
   func image(_ url: URL, look: Look = .unchanged, size: Size = .screen) async -> UIImage? {
-    if let image = cached(url, look: look, size: size) { return image }
     if look == .unchanged { return await plain(url, size) }
-    guard let plain = await plain(url, size)?.cgImage, let image = await Self.apply(look, to: plain) else { return nil }
-    keep(image, key(url, look, size))
-    return image
+    return await once(key(url, look, size)) { [self] in
+      guard let plain = await plain(url, size)?.cgImage else { return nil }
+      return await Self.apply(look, to: plain)
+    }
   }
 
   private func plain(_ url: URL, _ size: Size) async -> UIImage? {
-    let name = key(url, .unchanged, size)
-    if let image = cache.object(forKey: name) { return image }
-    if let task = loading[name] { return await task.value }
-    let task = Task { [session] in
+    await once(key(url, .unchanged, size)) { [self] in
       guard size == .swatch else { return await Self.load(url, session, longest: size.rawValue) }
       return if let whole = await plain(url, .screen) { await Self.shrink(whole, longest: size.rawValue) } else { nil }
     }
+  }
+
+  /// Made once however many ask at the same moment: a glow is the same photo twice, at up to 48 MB.
+  private func once(_ name: NSString, _ make: @escaping () async -> UIImage?) async -> UIImage? {
+    if let image = cache.object(forKey: name) { return image }
+    if let task = loading[name] { return await task.value }
+    let task = Task { await make() }
     loading[name] = task
     let image = await task.value
     loading[name] = nil

@@ -1,18 +1,19 @@
+import { LookFilters } from "@/components/look-filters";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
 /*
  * Fonts are files in the repo rather than next/font/google: the build
- * fetches nothing, and the kiosk draws the same glyphs on the night
+ * fetches nothing, and the pages draw the same glyphs on the night
  * whatever the venue's connection is doing. All three are variable
  * fonts, so one file each covers every weight a screen uses. Each face
  * states its weight range rather than leaving the browser to infer it
  * from the file, so a semibold is always the font's own weight axis and
  * never a smeared regular. Bodoni
  * Moda's optical-size axis follows the type size (`font-optical-sizing`
- * in globals.css), so the countdown numeral gets its hairlines and a
- * small numeral its sturdier strokes. Nothing sets Instrument Sans in
+ * in globals.css), so a big word gets its hairlines and a small numeral
+ * its sturdier strokes. Nothing sets Instrument Sans in
  * italic, so its italic is not shipped.
  */
 const bodoni = localFont({
@@ -41,6 +42,7 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: "Photo booth",
   description: "Tap, pose, print",
+  // For the attendant who adds /admin to their phone's home screen.
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Photo booth" },
 };
 
@@ -56,7 +58,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${bodoni.variable} ${instrument.variable} ${geistMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <LookFilters />
+        {children}
+      </body>
     </html>
   );
 }

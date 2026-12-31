@@ -9,8 +9,9 @@ node_modules
 # Next.js
 .next
 
-# MediaPipe's runtime, copied from node_modules by apps/booth/scripts/mediapipe.mjs
-/apps/booth/public/mediapipe/wasm
+# The 3D props' and the looks' pictures, copied from packages/core by apps/booth/scripts/props.mjs
+/apps/booth/public/props
+/apps/booth/public/looks
 out
 next-env.d.ts
 

@@ -4,33 +4,12 @@ import {
   MAX_FACES,
   blendFaces,
   faceAxes,
-  facesFromDetections,
   parseFaces,
   seatFaces,
   trackFaces,
-  type DetectedFace,
   type Face,
   type TrackedFace,
 } from "./faces";
-
-/**
- * What MediaPipe's full-range detector returned for the portrait of
- * Sally Ride (NASA, public domain), given a 640 × 800 copy: the box in
- * that copy's pixels, the keypoints as fractions, the subject's right
- * eye (on the image's left) first.
- */
-const SALLY: DetectedFace = {
-  boundingBox: { originX: 243, originY: 197, width: 176, height: 176 },
-  keypoints: [
-    { x: 0.461, y: 0.317 },
-    { x: 0.577, y: 0.323 },
-    { x: 0.519, y: 0.371 },
-    { x: 0.515, y: 0.411 },
-    { x: 0.392, y: 0.336 },
-    { x: 0.639, y: 0.347 },
-  ],
-  categories: [{ score: 0.92 }],
-};
 
 const FACE: Face = {
   box: { x: 0.4, y: 0.25, width: 0.2, height: 0.16 },
@@ -54,53 +33,9 @@ function at(face: Face, dx: number, dy = 0): Face {
   };
 }
 
-describe("facesFromDetections", () => {
-  it("turns the box into fractions and keeps the eyes, nose and mouth", () => {
-    const [face] = facesFromDetections([SALLY], { width: 640, height: 800 });
-    expect(face).toEqual({
-      box: { x: 0.3797, y: 0.2463, width: 0.275, height: 0.22 },
-      eyes: [
-        { x: 0.461, y: 0.317 },
-        { x: 0.577, y: 0.323 },
-      ],
-      nose: { x: 0.519, y: 0.371 },
-      mouth: { x: 0.515, y: 0.411 },
-      score: 0.92,
-    });
-  });
-
-  it("puts the eye on the frame's left first, whichever the detector names first", () => {
-    const swapped = { ...SALLY, keypoints: [SALLY.keypoints[1]!, SALLY.keypoints[0]!, ...SALLY.keypoints.slice(2)] };
-    const [face] = facesFromDetections([swapped], { width: 640, height: 800 });
-    expect(face!.eyes[0].x).toBeLessThan(face!.eyes[1].x);
-  });
-
-  it("skips a detection with no box or too few keypoints", () => {
-    const boxless: DetectedFace = { keypoints: SALLY.keypoints, categories: SALLY.categories };
-    expect(facesFromDetections([boxless, { ...SALLY, keypoints: SALLY.keypoints.slice(0, 3) }], { width: 640, height: 800 })).toEqual([]);
-  });
-
-  it("keeps the most certain faces, in reading order", () => {
-    const shifted = (dx: number, score: number): DetectedFace => ({
-      boundingBox: { ...SALLY.boundingBox!, originX: SALLY.boundingBox!.originX + dx * 640 },
-      keypoints: SALLY.keypoints.map((k) => ({ x: k.x + dx, y: k.y })),
-      categories: [{ score }],
-    });
-    const many = Array.from({ length: MAX_FACES + 3 }, (_, i) => shifted(i * 0.01, i < 3 ? 0.5 : 0.9));
-    const faces = facesFromDetections(many.reverse(), { width: 640, height: 800 });
-    expect(faces).toHaveLength(MAX_FACES);
-    expect(faces.every((f) => f.score === 0.9)).toBe(true);
-    expect(faces.map((f) => f.box.x)).toEqual([...faces.map((f) => f.box.x)].sort((a, b) => a - b));
-  });
-
-  it("finds nothing in an empty image", () => {
-    expect(facesFromDetections([SALLY], { width: 0, height: 0 })).toEqual([]);
-  });
-});
-
 describe("parseFaces", () => {
-  it("accepts what facesFromDetections makes", () => {
-    const faces = facesFromDetections([SALLY], { width: 640, height: 800 });
+  it("accepts what the iPad app sends", () => {
+    const faces = [FACE, { ...at(FACE, 0.2), seat: 1, turn: { yaw: 12, pitch: -4 } }];
     expect(parseFaces(JSON.parse(JSON.stringify(faces)))).toEqual(faces);
     expect(parseFaces([])).toEqual([]);
   });
@@ -237,6 +172,26 @@ describe("seats", () => {
   it("travel with the photo, and one that makes no sense costs only itself", () => {
     expect(parseFaces([{ ...FACE, seat: 3 }])).toEqual([{ ...FACE, seat: 3 }]);
     for (const seat of [-1, 1.5, "2", 1e9, null]) expect(parseFaces([{ ...FACE, seat }])).toEqual([FACE]);
+  });
+});
+
+describe("turns", () => {
+  const turn = { yaw: 12, pitch: -4 };
+
+  it("come off the wire with the face, and only good ones", () => {
+    expect(parseFaces([{ ...FACE, turn: { ...turn, roll: 3 } }])).toEqual([{ ...FACE, turn }]);
+    for (const bad of [null, 3, {}, { yaw: 12 }, { yaw: "12", pitch: 0 }, { yaw: 200, pitch: 0 }, { yaw: NaN, pitch: 0 }]) {
+      expect(parseFaces([{ ...FACE, turn: bad }])).toEqual([FACE]);
+    }
+  });
+
+  it("keep still through the detector's jitter, and follow a head that turns", () => {
+    const followed = { ...FACE, turn };
+    expect(blendFaces(followed, { ...FACE, turn: { yaw: 13.5, pitch: -5.5 } }, 1 / 3).turn).toEqual(turn);
+    expect(blendFaces(followed, { ...FACE, turn: { yaw: 30, pitch: -20 } }, 1 / 3).turn).toEqual({ yaw: 28, pitch: -18 });
+    expect(blendFaces(followed, FACE, 1).turn).toEqual(turn);
+    expect(blendFaces(FACE, followed, 1).turn).toEqual(turn);
+    expect(blendFaces(FACE, FACE, 1)).not.toHaveProperty("turn");
   });
 });
 

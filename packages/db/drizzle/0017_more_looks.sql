@@ -1,0 +1,1 @@
+ALTER TABLE "booth" ALTER COLUMN "filters" SET DEFAULT '["colour","mono","vintage","faded","pop","crisp","golden","film","noir","dreamy","disposable"]'::jsonb;

@@ -6,7 +6,7 @@
 
 web
 
-The kiosk is a home-screen web app on an iPad (Safari, fullscreen, status bar drawn over the page). Admin is the same app on the attendant's phone or a laptop. The slideshow runs in a browser on a TV.
+The kiosk is a native iPad app (`apps/ipad`), not part of this web app. Admin is a web page on the attendant's phone or a laptop. The slideshow runs in a browser on a TV.
 
 ## Users
 
@@ -37,7 +37,7 @@ Not confirmed with the owner yet; left open. Facts future work can rely on witho
 ## Capabilities and Constraints
 
 - **Event-agnostic.** Nothing in the product is specific to one event beyond the templates and the event name set on admin. Do not hard-code wedding language into guest-facing surfaces.
-- **The countdown never waits.** No guest-facing step may depend on the internet, the printer finishing, or the gallery upload. The QR link is known before anything uploads; fonts and the face detector are served by the booth itself.
+- **The countdown never waits.** No guest-facing step may depend on the internet, the printer finishing, or the gallery upload. The QR link is known before anything uploads; the fonts and the face detector are the iPad app's own.
 - **What guests see is what prints.** The viewfinder shows the slot's crop, the review shows the look, props and mirror as the print will have them, and once composed every screen shows the actual JPEG that was printed and sent.
 - **Choices live on the session, not the files.** Look, props and mirror are settled on the review; the camera's frames are never altered.
 - **Admin is behind a password.** Anyone on the booth Wi-Fi can reach the controller.

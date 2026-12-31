@@ -44,9 +44,11 @@ nonisolated enum FaceFinder {
   @concurrent static func warmUp() async {
     let blank = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 256, height: 256))
     let handler = VNImageRequestHandler(ciImage: blank)
+    let face = VNFaceObservation(boundingBox: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
     _ = find(handler)
+    _ = marks(handler, [face])
     _ = people(handler)
-    _ = quality(handler, [VNFaceObservation(boundingBox: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))])
+    _ = quality(handler, [face])
   }
 
   /// How open a face's eyes are, the two averaged so a wink is not a blink.
@@ -110,8 +112,29 @@ nonisolated enum FaceFinder {
     #endif
   }
 
+  /// The faces with their landmarks. The boxes come first and by themselves:
+  /// only that request says which way a head is turned, and the landmarks
+  /// keep what it said. Asked for landmarks alone, Vision has no pitch.
   private static func find(_ handler: VNImageRequestHandler) -> [VNFaceObservation]? {
+    #if targetEnvironment(simulator)
+      return marks(handler, nil)
+    #else
+      let request = VNDetectFaceRectanglesRequest()
+      do {
+        try handler.perform([request])
+      } catch {
+        log.error("Looking for faces failed: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
+      let seen = request.results ?? []
+      return seen.isEmpty ? [] : marks(handler, seen)
+    #endif
+  }
+
+  /// The landmarks of the faces seen, or of any it finds itself.
+  private static func marks(_ handler: VNImageRequestHandler, _ seen: [VNFaceObservation]?) -> [VNFaceObservation]? {
     let request = VNDetectFaceLandmarksRequest()
+    request.inputFaceObservations = seen
     useProcessorInSimulator(request)
     do {
       try handler.perform([request])
@@ -146,12 +169,22 @@ nonisolated enum FaceFinder {
     #else
       let marks = seen.landmarks
     #endif
-    return Face(
+    var face = Face(
       box: box(seen),
       eyes: (middle(marks?.leftPupil, marks?.leftEye, typically: FacePoint(x: 0.3, y: 0.42)), middle(marks?.rightPupil, marks?.rightEye, typically: FacePoint(x: 0.7, y: 0.42))),
       nose: middle(marks?.nose, marks?.noseCrest, typically: FacePoint(x: 0.5, y: 0.6)),
       mouth: middle(marks?.outerLips, typically: FacePoint(x: 0.5, y: 0.79)),
       score: Double(seen.confidence))
+    #if !targetEnvironment(simulator)
+      face.turn = turn(seen)
+    #endif
+    return face
+  }
+
+  /// Which way the head faces, for the 3D props. Vision gives radians.
+  private static func turn(_ seen: VNFaceObservation) -> Turn? {
+    guard let yaw = seen.yaw?.doubleValue, let pitch = seen.pitch?.doubleValue, yaw.isFinite, pitch.isFinite else { return nil }
+    return Turn(yaw: yaw * 180 / .pi, pitch: pitch * 180 / .pi)
   }
 }
 

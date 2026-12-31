@@ -1,7 +1,7 @@
 # The booth on Coolify: Postgres, the worker and the app as one
-# resource. The kiosk runs on the internet; the iPad opens the app's
-# domain in Safari. Coolify's proxy terminates TLS with a real
-# certificate, so Safari grants the camera with no private CA to install.
+# resource. The controller runs on the internet; the iPad app is given
+# its domain. Coolify's proxy terminates TLS with a real certificate, so
+# there is no private CA to install.
 #
 # In Coolify: Build Pack "Docker Compose", Base Directory "/",
 # Docker Compose Location "/docker-compose.coolify.yml". Give the

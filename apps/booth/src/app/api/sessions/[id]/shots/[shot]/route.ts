@@ -9,8 +9,8 @@ const MAX_BYTES = 25 * 1024 * 1024;
 
 /**
  * The iPad camera's upload. In iPad mode the worker cannot take the
- * shot, so the kiosk grabs a frame from getUserMedia at the end of the
- * countdown and PUTs it here, with the faces it found in it in
+ * shot, so the iPad app takes a frame at the end of the countdown and
+ * PUTs it here, with the faces it found in it in
  * `FACES_HEADER`. The frame is re-encoded through sharp so a bad upload
  * fails here, not in the compositor. Faces that do not parse are
  * dropped, not refused: a guest's photo matters more than their crown.

@@ -1,18 +1,16 @@
 /**
- * The faces in a photo, as the kiosk's face detector found them.
+ * The faces in a photo, as the iPad app found them.
  *
- * The iPad runs MediaPipe's full-range BlazeFace on the frame it takes
- * and sends what it found with the photo; the face props (`props.ts`)
- * are drawn from it, live on the kiosk and on the print alike. Every
- * position is a fraction of the camera's own, unmirrored frame (x of
- * its width, y of its height, from the top left), so a face found on a
- * small copy of the frame lands in the same place on the full one.
+ * The iPad runs Apple's Vision on the frame it takes and sends what it
+ * found with the photo; the face props (`props.ts`) are drawn from it,
+ * live on the kiosk and on the print alike. Every position is a fraction
+ * of the camera's own, unmirrored frame (x of its width, y of its
+ * height, from the top left), so a face found on a small copy of the
+ * frame lands in the same place on the full one.
  *
- * Full range rather than MediaPipe's default short-range model, and not
- * jeeliz: guests stand a metre or two from an ultra-wide front camera,
- * where a face is 5 to 10% of the frame's width. Both of the others
- * find nothing that small; this one found every face in a seven-person
- * group portrait.
+ * Following the guests from frame to frame is the app's own work
+ * (BoothKit); it is written here too because these answers are what
+ * BoothKit's are held to (`scripts/ipad-catalogue.ts`).
  */
 
 export interface Point {
@@ -39,6 +37,19 @@ export const HEAD_SCALE = { least: 0.8, most: 1.3 };
 /** How far a followed guest's head moves to each new measurement: heads do not change, so it is all noise. */
 export const HEAD_SETTLE = 0.3;
 
+/**
+ * How far a head is turned from facing the camera, in degrees: `yaw`
+ * with the nose going to the frame's right, `pitch` with it going down.
+ * Its tilt is the eye line's (`faceAxes`).
+ */
+export interface Turn {
+  yaw: number;
+  pitch: number;
+}
+
+/** What a head seems to turn while it is still, in degrees: less than this is the detector's jitter. */
+export const TURN_SLACK = 2;
+
 export interface Face {
   /** Around the face, from brow to chin and cheek to cheek. */
   box: { x: number; y: number; width: number; height: number };
@@ -56,11 +67,10 @@ export interface Face {
    * same one wherever they stand. Missing on faces from before it was kept.
    */
   seat?: number;
-  /**
-   * The iPad app measures it from the guest's outline. Missing from the
-   * web kiosk, and where the outline does not say (two heads touching).
-   */
+  /** Measured from the guest's outline; missing where the outline does not say (two heads touching). */
   head?: Head;
+  /** Which side of a 3D prop the camera sees. Missing in the simulator and on older photos, which are drawn straight on. */
+  turn?: Turn;
 }
 
 /** The header the kiosk sends a photo's faces in, as JSON, with the photo as the body. */
@@ -68,47 +78,6 @@ export const FACES_HEADER = "x-booth-faces";
 
 /** A group bigger than this is a crowd behind the guests, not the guests. */
 export const MAX_FACES = 12;
-
-/** The parts of a MediaPipe `Detection` read here. */
-export interface DetectedFace {
-  /** In the pixels of the image the detector was given. */
-  boundingBox?: { originX: number; originY: number; width: number; height: number };
-  /** Fractions of that image: right eye, left eye (the subject's), nose tip, mouth, then the ears. */
-  keypoints: readonly { x: number; y: number }[];
-  categories: readonly { score: number }[];
-}
-
-/**
- * MediaPipe's detections as faces. `input` is the size of the image the
- * detector was given, which the box is in pixels of; the keypoints are
- * already fractions. The most certain faces are kept, then put in
- * reading order so the stored list is stable from shot to shot.
- */
-export function facesFromDetections(detections: readonly DetectedFace[], input: { width: number; height: number }): Face[] {
-  if (input.width <= 0 || input.height <= 0) return [];
-  const faces: Face[] = [];
-  for (const d of detections) {
-    const [a, b, nose, mouth] = d.keypoints;
-    if (!d.boundingBox || !a || !b || !nose || !mouth) continue;
-    const [left, right] = a.x <= b.x ? [a, b] : [b, a];
-    faces.push({
-      box: {
-        x: round(d.boundingBox.originX / input.width),
-        y: round(d.boundingBox.originY / input.height),
-        width: round(d.boundingBox.width / input.width),
-        height: round(d.boundingBox.height / input.height),
-      },
-      eyes: [point(left), point(right)],
-      nose: point(nose),
-      mouth: point(mouth),
-      score: round(d.categories[0]?.score ?? 0),
-    });
-  }
-  return faces
-    .sort((p, q) => q.score - p.score)
-    .slice(0, MAX_FACES)
-    .sort((p, q) => p.box.x - q.box.x || p.box.y - q.box.y);
-}
 
 /**
  * Faces from the wire (the kiosk's upload) or the database: the list if
@@ -135,6 +104,7 @@ export function parseFaces(value: unknown): Face[] | null {
       score: v.score,
       ...(isSeat(v.seat) ? { seat: v.seat } : {}),
       ...(isHead(v.head) ? { head: { width: v.head.width, top: v.head.top } } : {}),
+      ...(isTurn(v.turn) ? { turn: { yaw: v.turn.yaw, pitch: v.turn.pitch } } : {}),
     });
   }
   return faces;
@@ -251,13 +221,18 @@ function takeSeat(taken: Set<number>): number {
   return seat;
 }
 
-/** `from` moved `alpha` of the way to `to`; the head, which only seems to change, by `HEAD_SETTLE`. */
+/**
+ * `from` moved `alpha` of the way to `to`; the head, which only seems to
+ * change, by `HEAD_SETTLE`; the turn to within `TURN_SLACK`, so a prop on
+ * a still head keeps still.
+ */
 export function blendFaces(from: Face, to: Face, alpha: number): Face {
   const mix = (a: number, b: number) => a + (b - a) * alpha;
   const was = from.head ?? TYPICAL_HEAD;
   const head = to.head
     ? { width: was.width + (to.head.width - was.width) * HEAD_SETTLE, top: was.top + (to.head.top - was.top) * HEAD_SETTLE }
     : from.head;
+  const turn = to.turn && from.turn ? { yaw: followTurn(from.turn.yaw, to.turn.yaw), pitch: followTurn(from.turn.pitch, to.turn.pitch) } : (to.turn ?? from.turn);
   const mixPoint = (a: Point, b: Point) => ({ x: mix(a.x, b.x), y: mix(a.y, b.y) });
   return {
     box: {
@@ -271,7 +246,13 @@ export function blendFaces(from: Face, to: Face, alpha: number): Face {
     mouth: mixPoint(from.mouth, to.mouth),
     score: to.score,
     ...(head ? { head } : {}),
+    ...(turn ? { turn } : {}),
   };
+}
+
+/** The turn dragged along behind a measured one, never further from it than the slack. */
+function followTurn(from: number, to: number): number {
+  return Math.min(to + TURN_SLACK, Math.max(to - TURN_SLACK, from));
 }
 
 function eyeMiddle(face: Face): [number, number] {
@@ -298,6 +279,10 @@ function isSeat(v: unknown): v is number {
 
 function isHead(v: unknown): v is Head {
   return isRecord(v) && [v.width, v.top].every((n) => typeof n === "number" && n > 0 && n < 5);
+}
+
+function isTurn(v: unknown): v is Turn {
+  return isRecord(v) && [v.yaw, v.pitch].every((n) => typeof n === "number" && Math.abs(n) <= 180);
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

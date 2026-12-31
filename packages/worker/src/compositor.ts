@@ -10,12 +10,12 @@
  * and in sRGB, and the props are drawn on its faces (`drawProps`); every
  * slot it fills is cut from that: cropped like CSS `object-fit: cover`,
  * scaled to the slot, flopped if mirrored, and put through the look,
- * which is what `Composite` draws in the browser, props and all. The
- * photos go on white paper, the knocked-out overlay on top.
+ * and its finish (`drawFinish`), which is what `Composite` draws on the
+ * iPad and in the browser, props and all. The photos go on white paper, the knocked-out overlay on top.
  */
 import { access } from "node:fs/promises";
 import sharp from "sharp";
-import { PRINT_DPI, applyLook, placePhotos, planOutputs, wearing, type Size } from "@booth/core";
+import { PRINT_DPI, applyLook, filterById, placePhotos, planOutputs, wearing, type Size } from "@booth/core";
 import {
   ensureDir,
   getSession,
@@ -27,6 +27,7 @@ import {
   setComposite,
   templatePaths,
 } from "@booth/db";
+import { drawFinish } from "./finish";
 import { drawProps } from "./props";
 
 const PAPER = { r: 255, g: 255, b: 255 };
@@ -80,8 +81,9 @@ export async function composeSession(id: string): Promise<Composed> {
       if (session.mirrored) photo = photo.flop();
       const { data, info } = await photo.raw().toBuffer({ resolveWithObject: true });
       applyLook(data, 3, session.filter);
+      const { finish } = filterById(session.filter).look;
       return {
-        input: data,
+        input: finish ? await drawFinish(data, info, finish) : data,
         raw: { width: info.width, height: info.height, channels: 3 as const },
         left: dest.left,
         top: dest.top,

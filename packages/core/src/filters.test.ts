@@ -9,8 +9,10 @@ import {
   defaultFilter,
   filterById,
   isFilterId,
-  needsFilterChoice,
   offeredFilters,
+  FINISH_PICTURES,
+  finishPicture,
+  svgSteps,
   type Look,
 } from "./filters";
 
@@ -66,11 +68,6 @@ describe("offeredFilters", () => {
 });
 
 describe("choosing for a guest who was not asked", () => {
-  it("asks only when there is a choice", () => {
-    expect(needsFilterChoice(["mono"])).toBe(false);
-    expect(needsFilterChoice(["colour", "mono"])).toBe(true);
-  });
-
   it("prefers the camera's colours, else the first on offer", () => {
     expect(defaultFilter(["mono", "colour"])).toBe("colour");
     expect(defaultFilter(["vintage", "pop"])).toBe("vintage");
@@ -97,6 +94,13 @@ describe("applyLook", () => {
     { css: cssFilter("vintage"), look: filterById("vintage").look, expected: [[166, 73, 54], [255, 223, 92], [88, 130, 174], [160, 147, 125], [255, 255, 241], [9, 8, 7]] },
     { css: cssFilter("mono"), look: filterById("mono").look, expected: [[69, 69, 69], [206, 206, 206], [107, 107, 107], [130, 130, 130], [253, 253, 253], [0, 0, 0]] },
     { css: cssFilter("faded"), look: filterById("faded").look, expected: [[171, 70, 62], [246, 212, 91], [71, 132, 202], [146, 144, 139], [255, 255, 248], [26, 26, 26]] },
+    // The graded ones through their SVG filters (`LookFilters`), off a page.
+    { css: cssFilter("crisp"), look: filterById("crisp").look, expected: [[255, 8, 15], [255, 227, 15], [0, 120, 252], [128, 129, 131], [254, 254, 248], [0, 2, 17]] },
+    { css: cssFilter("golden"), look: filterById("golden").look, expected: [[251, 21, 6], [255, 222, 0], [7, 121, 232], [135, 130, 120], [255, 254, 225], [11, 4, 0]] },
+    { css: cssFilter("film"), look: filterById("film").look, expected: [[215, 38, 36], [254, 219, 39], [23, 122, 215], [135, 133, 126], [254, 247, 225], [12, 21, 25]] },
+    { css: cssFilter("noir"), look: filterById("noir").look, expected: [[52, 52, 52], [237, 237, 237], [105, 105, 105], [141, 141, 141], [255, 255, 255], [0, 0, 0]] },
+    { css: cssFilter("dreamy"), look: filterById("dreamy").look, expected: [[198, 45, 43], [251, 197, 32], [35, 119, 232], [133, 127, 131], [244, 235, 238], [21, 14, 23]] },
+    { css: cssFilter("disposable"), look: filterById("disposable").look, expected: [[255, 9, 12], [255, 247, 12], [5, 135, 242], [146, 144, 141], [255, 255, 242], [5, 0, 12]] },
   ];
 
   it.each(BROWSER)("matches the browser's $css", ({ look, expected }) => {
@@ -127,5 +131,77 @@ describe("applyLook", () => {
 
   it("refuses a buffer that is not whole pixels", () => {
     expect(() => applyLook(new Uint8Array(4), 3, "mono")).toThrow(/whole number/);
+  });
+});
+
+describe("the graded looks", () => {
+  const graded = FILTERS.filter((f) => f.look.grade);
+  const through = (id: (typeof graded)[number]["id"], pixel: number[]) => {
+    const data = Uint8Array.from(pixel);
+    applyLook(data, 3, id);
+    return [...data];
+  };
+
+  it("are SVG filters on a page, by their id", () => {
+    expect(cssFilter("film")).toBe("url(#look-film)");
+    expect(() => cssFilter(filterById("film").look)).toThrow(/catalogue/);
+  });
+
+  it.each(graded.map((f) => f.id))("%s never turns a brighter grey darker", (id) => {
+    const greys = Array.from({ length: 256 }, (_, v) => through(id, [v, v, v]));
+    // By more than the last bit, that is.
+    const darker = greys.flatMap((now, v) => (v > 0 && now.some((c, i) => c < greys[v - 1]![i]! - 1) ? [v] : []));
+    expect(darker).toEqual([]);
+  });
+
+  it.each(graded.map((f) => f.id))("%s keeps detail in dark hair and in a white dress", (id) => {
+    const sum = (v: number) => through(id, [v, v, v]).reduce((a, b) => a + b);
+    expect(sum(64)).toBeGreaterThan(sum(40));
+    expect(sum(235)).toBeGreaterThan(sum(210));
+  });
+
+  it("keeps noir without colour", () => {
+    const [r, g, b] = through("noir", [200, 40, 30]);
+    expect([g, b]).toEqual([r, r]);
+  });
+
+  it("are written for SVG with every table running from the first value to the last", () => {
+    for (const { look } of graded) {
+      for (const step of svgSteps(look)) {
+        const lists = "matrix" in step ? [step.matrix] : step.tables;
+        for (const list of lists) {
+          const values = list.split(" ").map(Number);
+          expect(values).toHaveLength("matrix" in step ? 20 : 65);
+          expect(values.every(Number.isFinite)).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe("the finish's pictures", () => {
+  const at = (name: (typeof FINISH_PICTURES)[number], x: number, y: number) => {
+    const { data, size } = finishPicture(name);
+    const i = (Math.floor(y * (size - 1)) * size + Math.floor(x * (size - 1))) * 4;
+    return [...data.subarray(i, i + 4)];
+  };
+
+  it("darkens the corners and leaves the faces in the middle alone", () => {
+    expect(at("vignette", 0.5, 0.5)[3]).toBe(0);
+    expect(at("vignette", 0.35, 0.4)[3]).toBe(0);
+    expect(at("vignette", 0, 0)[3]).toBeGreaterThan(190);
+  });
+
+  it("leaks light in from the left alone", () => {
+    expect(at("leak", 0, 0.6)[0]).toBeGreaterThan(200);
+    expect(at("leak", 0.6, 0.6)).toEqual([0, 0, 0, 255]);
+  });
+
+  it("is as much light grain as dark, and the same every time", () => {
+    const { data } = finishPicture("grain");
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += (data[i] ? 1 : -1) * data[i + 3]!;
+    expect(Math.abs(sum / (data.length / 4))).toBeLessThan(1);
+    expect(Buffer.compare(finishPicture("grain").data, data)).toBe(0);
   });
 });

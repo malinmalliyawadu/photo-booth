@@ -12,7 +12,7 @@ const Report = z
 
 /**
  * The iPad camera's heartbeat. In iPad mode the worker has no camera to
- * ask, so the kiosk reports what getUserMedia gave it every few seconds
+ * ask, so the app reports what its camera gives it every few seconds
  * and the admin page shows that. In any other mode the worker owns the
  * camera's health and a kiosk left open somewhere is told no.
  */

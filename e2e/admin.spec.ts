@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { resetBooth, waitForWorker } from "./helpers";
+import { Kiosk, crewFaces, crewPhoto, layoutWith, resetBooth, waitForWorker } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await waitForWorker(request);
@@ -14,6 +14,11 @@ test("admin is locked without the password", async ({ browser }) => {
   const res = await page.request.patch("/api/admin/booth", { data: { paused: true } });
   expect(res.status()).toBe(401);
   await context.close();
+});
+
+test("a browser at the booth's address is taken to admin", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/admin\/login$/);
 });
 
 async function signIn(page: Page) {
@@ -51,4 +56,29 @@ test("the attendant refills the paper tray and changes the ink cassette apart", 
   await expect(ink).toHaveText("36/36");
   await expect(page.getByText("Low", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Empty", { exact: true })).toHaveCount(0);
+});
+
+test("the guests in the booth show on Live in their props, and their print on the TV", async ({ page, request }) => {
+  await request.patch("/api/admin/booth", { data: { cameraMode: "ipad" } });
+  const [first, ...others] = await crewFaces();
+  const kiosk = await Kiosk.start(request, { templateId: (await layoutWith(request, 1)).id, prop: "crown" });
+  await kiosk.takes(1, await crewPhoto(), [{ ...first, turn: { yaw: 13, pitch: 0 } }, ...others]);
+  await kiosk.reaches("review");
+
+  // Not composed yet, so the page draws the crowns itself: one a face, from the side each guest is seen from.
+  await signIn(page);
+  const worn = page.getByTestId(`session-${kiosk.id}`).getByTestId("prop");
+  await expect(worn).toHaveCount(7);
+  await expect(worn.first()).toHaveAttribute("src", "/props/crown/12_0.webp");
+  await expect(worn.last()).toHaveAttribute("src", "/props/crown/0_0.webp");
+  await expect.poll(() => worn.evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+
+  const printed = await kiosk.prints();
+  await kiosk.done();
+  await page.goto("/slideshow");
+  await expect(page.getByTestId("slideshow").getByTestId("composed").first()).toHaveAttribute("src", printed.webUrl!);
+});
+
+test.afterAll(async ({ request }) => {
+  await resetBooth(request);
 });

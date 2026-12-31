@@ -45,7 +45,7 @@ extension CGSize {
 extension Animation {
   /// From one screen to the next. A spring, so a tap halfway through turns it round.
   static let scene = Animation.smooth(duration: 0.5)
-  /// The web kiosk's ease-out-expo.
+  /// Ease-out-expo, the admin page's too.
   static func outExpo(_ seconds: Double) -> Animation { .timingCurve(0.16, 1, 0.3, 1, duration: seconds) }
 }
 

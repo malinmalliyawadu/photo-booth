@@ -16,7 +16,16 @@ targets:
   Booth:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      # The pictures of the 3D props, where the compositor reads them too.
+      - path: ../../packages/core/props
+        type: folder
+        buildPhase: resources
+      # And the ones a look is finished with.
+      - path: ../../packages/core/looks
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: BoothKit
     settings:

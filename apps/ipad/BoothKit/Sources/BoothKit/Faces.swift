@@ -18,6 +18,24 @@ public struct Head: Codable, Hashable, Sendable {
   }
 }
 
+/// How far a head is turned from facing the camera, in degrees: `yaw` with
+/// the nose going to the frame's right, `pitch` with it going down.
+public struct Turn: Codable, Hashable, Sendable {
+  public var yaw, pitch: Double
+  public init(yaw: Double, pitch: Double) {
+    self.yaw = yaw
+    self.pitch = pitch
+  }
+
+  /// Dragged along behind a measured one, never further from it than the
+  /// detector's jitter, so a prop on a still head keeps still.
+  func following(_ to: Turn) -> Turn {
+    let slack = Catalogue.shared.turnSlack
+    func follow(_ from: Double, _ to: Double) -> Double { min(to + slack, max(to - slack, from)) }
+    return Turn(yaw: follow(yaw, to.yaw), pitch: follow(pitch, to.pitch))
+  }
+}
+
 /// A face in a photo, every position a fraction of the camera's own
 /// unmirrored frame from its top left. The same shape the booth stores
 /// (`packages/core/src/faces.ts`), so the print's props land on it.
@@ -34,6 +52,8 @@ public struct Face: Codable, Hashable, Sendable {
   public var seat: Int?
   /// What hats are sized by (`measureHead`); nil where the guest's outline does not say.
   public var head: Head?
+  /// Which side of a 3D prop the camera sees; nil looks straight on.
+  public var turn: Turn?
 
   public init(box: Crop, eyes: (FacePoint, FacePoint), nose: FacePoint, mouth: FacePoint, score: Double) {
     self.box = box
@@ -52,6 +72,7 @@ public struct Face: Codable, Hashable, Sendable {
     score = try c.decode(Double.self, forKey: .score)
     seat = try c.decodeIfPresent(Int.self, forKey: .seat)
     head = try c.decodeIfPresent(Head.self, forKey: .head)
+    turn = try c.decodeIfPresent(Turn.self, forKey: .turn)
     guard eyes.count == 2 else {
       throw DecodingError.dataCorruptedError(forKey: .eyes, in: c, debugDescription: "a face has two eyes")
     }
@@ -75,6 +96,7 @@ public struct Face: Codable, Hashable, Sendable {
       let was = head ?? rule.typical
       return Head(width: was.width + (new.width - was.width) * rule.settle, top: was.top + (new.top - was.top) * rule.settle)
     } ?? head
+    face.turn = to.turn.map { turn?.following($0) ?? $0 } ?? turn
     return face
   }
 }
@@ -99,6 +121,7 @@ public func facesHeader(_ faces: [Face]) -> String? {
     )
     face.seat = f.seat
     face.head = f.head.map { Head(width: round($0.width), top: round($0.top)) }
+    face.turn = f.turn.map { Turn(yaw: round($0.yaw), pitch: round($0.pitch)) }
     return face
   }
   return (try? JSONEncoder().encode(rounded)).flatMap { String(data: $0, encoding: .utf8) }

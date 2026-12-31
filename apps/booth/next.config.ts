@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   // sharp and pg carry native bindings; leave them resolving from
   // node_modules rather than letting the bundler rewrite their paths.
   serverExternalPackages: ["sharp", "pg"],
+  // The guests' screen is the iPad app, so a browser at the booth's address is the attendant's.
+  redirects: async () => [{ source: "/", destination: "/admin", permanent: false }],
 };
 
 export default nextConfig;

@@ -6,4 +6,4 @@ width, which is a group at the booth. A work of the United States
 government, in the public domain:
 https://commons.wikimedia.org/wiki/File:Expedition_64_crew_portrait.jpg
 
-The props test shows it to the kiosk as its front camera.
+The props test uploads it as the iPad app would a photo.

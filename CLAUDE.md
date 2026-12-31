@@ -15,18 +15,19 @@ event beyond the templates and the event name on the admin page.
 
 One pnpm workspace, no Turborepo. Node 24, TypeScript, Next.js 16 (App
 Router, Turbopack), Drizzle with SQL migrations checked in, Tailwind v4,
-Vitest for pure modules, Playwright for the kiosk's happy path.
+Vitest for pure modules, Playwright for the API the iPad app uses, admin
+and the TV.
 
 | Path | What it is | Runs on |
 | --- | --- | --- |
-| `apps/booth` | Next.js: kiosk (`/`), admin (`/admin`, `/admin/sessions`, `/admin/setup`), slideshow (`/slideshow`), the session API, the SSE stream, `/media` | The controller, or Coolify |
-| `apps/ipad` | The native kiosk: SwiftUI, a client of the booth app's API; `BoothKit` in it is the pure logic (see **The iPad app**) | The iPad, in place of `/` in Safari |
+| `apps/booth` | Next.js: admin (`/admin`, `/admin/sessions`, `/admin/setup`; `/` goes there), slideshow (`/slideshow`), the session API, the SSE stream, `/media`. No guest-facing kiosk: that is the iPad app | The controller, or Coolify |
+| `apps/ipad` | The kiosk: SwiftUI, a client of the booth app's API; `BoothKit` in it is the pure logic (see **The iPad app**) | The iPad |
 | `packages/worker` | Node process: camera, compositor, the CUPS printer, the gallery sync, the jobs lanes | The controller, or Coolify |
-| `packages/core` | Pure, tested: session state machine, short IDs, slot detection, print constants and the paper and ink counts, the IPP codec and what the printer's states mean, the filter catalogue and its pixel arithmetic, the guest codes and names, the faces a photo holds and the face props' catalogue, artwork and placement, the pose ideas and their planner, the compositor's geometry, the `Camera` interface, the iPad capture plan and viewfinder crop, the gallery setting and sync plan | The app and the worker |
+| `packages/core` | Pure, tested: session state machine, short IDs, slot detection, print constants and the paper and ink counts, the IPP codec and what the printer's states mean, the filter catalogue, its pixel arithmetic and its finishes' pictures, the guest codes and names, the faces a photo holds and the face props' catalogue, artwork and placement, the pose ideas and their planner, the compositor's geometry, the `Camera` interface, the viewfinder crop, the gallery setting and sync plan | The app and the worker |
 | `packages/db` | Drizzle schema + migrations, the repositories, the data directory, the snapshot | The app and the worker |
 | `templates/` | Layout PNGs and optional JSON sidecars; the seed loads them | Uploaded through admin on the night |
 | `ops/` | `tailscale.sh` (the booth's HTTPS address on the tailnet), `printer.sh` (the SELPHY's CUPS queue: USB on Linux, AirPrint on a Mac), `ca.sh` (the private certificate authority for `pnpm dev`); systemd units and the soak test arrive in phase 6 | The controller |
-| `e2e/` | Playwright, against the real app, worker and Postgres | |
+| `e2e/` | Playwright, against the real app, worker and Postgres; `Kiosk` in `helpers.ts` makes the iPad app's requests | |
 
 Workspace packages are consumed as TypeScript source (`exports` point at
 `src/index.ts`, Next has `transpilePackages`), so there is no build step
@@ -44,10 +45,11 @@ finished session there and the QR links there; see **The gallery**.
 - `pnpm db:migrate`, `pnpm db:seed` - the seed is idempotent and the worker runs it on start
 - `pnpm assets` - regenerates the placeholder templates and the sample photos (sharp); `tsx scripts/sample-photos.ts` redraws the photos alone, a party's lights out of focus, which the picker and admin previews put in the slots
 - `pnpm templates:wedding` - redraws the wedding's four layouts (needs the wedding planner's checkout for the roses)
-- `pnpm --filter @booth/booth mediapipe` - copies MediaPipe's wasm runtime into `apps/booth/public/mediapipe/wasm` (gitignored); `dev` and `build` run it first
-- `pnpm icons` - rasterises `apps/booth/src/app/icon.svg` into the home-screen PNGs; commit them
+- `pnpm icons` - rasterises `apps/booth/src/app/icon.svg` into the Apple touch icon, for an attendant with `/admin` on their home screen; commit it
 - `pnpm ipad` - writes `apps/ipad/Booth.xcodeproj` from `project.yml` (XcodeGen; `--open` opens it); the project is never committed or edited by hand
 - `pnpm props` - writes the props drawn as SVG files (`packages/core/art`) into core; commit both, then run `pnpm ipad:assets`. `pnpm test` fails while they are stale
+- `pnpm props:3d` - photographs the 3D props (`scripts/prop-models/models.ts`) from every turn of a head into `packages/core/props`, 11 MB of WebP (`pnpm props:3d crown` for one; about 15 s on a Mac's GPU, in Playwright's Chromium); run it after changing a model or its `model` fit, then `pnpm ipad:assets`, and commit both
+- `pnpm looks` - writes the pictures the filters are finished with (the light leak, the vignette, the grain) into `packages/core/looks`; commit them. `pnpm test` fails while they are stale
 - `pnpm ipad:assets` - regenerates the iPad app's catalogue, artwork and parity fixture from `packages/core`; commit them. `pnpm test` fails while they are stale
 - `pnpm ipad:testflight` - archives the iPad app and uploads it to TestFlight (`--no-upload` only exports it); the team and bundle ID are in the git-ignored `Config/Signing.local.xcconfig`
 - `pnpm ipad:test` - BoothKit's tests, on the Mac
@@ -68,7 +70,7 @@ finished session there and the QR links there; see **The gallery**.
 - **The booth has internet, but a session never waits on it.** The gallery sync is a job with an hour of retries; the QR is made on the controller and its link is known before anything is uploaded; fonts are files in the repo. A slow or dropped connection delays the gallery, never the countdown, the review or the print.
 - **`/admin` and `/api/admin` stay behind the password.** Anybody on the booth Wi-Fi can reach the controller, and admin can delete sessions and see every photo. `src/proxy.ts` is the gate; `ADMIN_PASSWORD` unset means nobody signs in.
 - **Stored paths are relative to the data directory** (`BOOTH_DATA_DIR`), so the directory can move or be restored without touching a row. `resolveData` refuses anything that escapes it.
-- **A stored file is never overwritten.** `/media` serves everything as immutable, so `sessionPaths` names a new file on every call (a retake, a recompose) and the row is how it is found again. Reusing a name shows the guest the old photo from Safari's cache.
+- **A stored file is never overwritten.** `/media` serves everything as immutable, so `sessionPaths` names a new file on every call (a retake, a recompose) and the row is how it is found again. Reusing a name shows the guest the old photo from a cache.
 
 ## The session state machine (`packages/core/src/session.ts`)
 
@@ -141,43 +143,38 @@ returns the sample photos.
 
 ## The iPad camera
 
-The **iPad camera is not a `Camera`**: in `ipad` mode the kiosk is the
+The **iPad camera is not a `Camera`**: in `ipad` mode the app is the
 camera and the worker's capture job only logs that it is waiting.
 
-- `useIpadCamera` holds the front camera open for as long as the booth
-  is in iPad mode (not just while posing), so exposure and focus have
-  settled and any permission prompt has come and gone before a guest taps. It asks for far
-  more than the camera has, so Safari picks its largest mode; it
-  reopens a track that ends and reports health to `PUT /api/kiosk/camera`
-  every 5 s. In iPad mode the worker leaves the `camera` component alone.
-- `planCapture` (`packages/core/src/kiosk-capture.ts`) decides when: the
-  frame is taken at the kiosk's own zero (white screen as the flash for
-  250 ms, then the read) and held until the snapshot says `capturing`,
-  then PUT to `/api/sessions/{id}/shots/{n}`. A frame that cannot be
-  read is POSTed to `.../shots/{n}/failed` at once, so the state machine
-  retries without waiting out the capturing timeout.
+- The app holds the front camera open for as long as it runs, so exposure
+  and focus have settled before a guest taps, and reports its health to
+  `PUT /api/kiosk/camera` every few seconds. In iPad mode the worker
+  leaves the `camera` component alone.
+- `CapturePlanner` in BoothKit decides when: the frame is taken at the
+  app's own zero, under the flash, and held until the snapshot says
+  `capturing`, then PUT to `/api/sessions/{id}/shots/{n}` (refused before
+  then). A frame that cannot be read is POSTed to `.../shots/{n}/failed`
+  at once, so the state machine retries without waiting out the
+  capturing timeout.
 - The photo is the camera's full, unmirrored frame. The preview is
-  mirrored with CSS only, so the photo reads the other way round from
-  what the guest posed in; a guest who wants it the way the mirror
+  mirrored on the screen only, so the photo reads the other way round
+  from what the guest posed in; a guest who wants it the way the mirror
   showed it flips it on the review screen (see **Filters**).
-- The faces are found in the frame that was taken, once the white
-  screen is down, by the same detector the live preview uses, and go
-  with the photo in the `x-booth-faces` header; the route stores them
-  on the shot with the frame's size (see **Props**). Faces that do not
-  parse are dropped, never the photo.
+- The faces found in the frame that was taken go with the photo in the
+  `x-booth-faces` header; the route stores them on the shot with the
+  frame's size (see **Props**). Faces that do not parse are dropped,
+  never the photo.
 
 **What guests see is what the layout keeps.** `viewfinderCrop`
-(`packages/core/src/viewfinder.ts`) crops the live preview, in every
-camera mode, to the centred cover crop of the slot(s) the shot fills,
-which is how `Composite` and the compositor (`placePhotos`) crop the photo.
+(`packages/core/src/viewfinder.ts`, and BoothKit's) crops the live
+preview to the centred cover crop of the slot(s) the shot fills, which is
+how `Composite` and the compositor (`placePhotos`) crop the photo.
 
 ## The iPad app (`apps/ipad`)
 
-A native kiosk for the same booth: it follows `/api/events` and posts
-the same commands as the web kiosk, which stays. The controller does not
-know which of the two it is talking to, so a change to the snapshot or
-to a kiosk route has to keep both working. In iPad mode every open kiosk
-takes the photos: **one kiosk at a time**.
+The booth's only kiosk: it follows `/api/events` and posts commands. There
+was a web kiosk at `/` before it, for Safari; it was removed because the
+booth is only ever used with the app. Every open app takes the photos: **one kiosk at a time**.
 
 - **`BoothKit` is `packages/core` for the iPad**: the snapshot's types,
   which screen shows, the capture plan, the crops, the props' placement,
@@ -187,8 +184,7 @@ takes the photos: **one kiosk at a time**.
   timings), the props' and poses' PNGs, and `parity.json`, core's own
   answers, which `ParityTests` holds BoothKit to. A new prop, look or
   pose needs `pnpm ipad:assets` and a new build of the app.
-- **Faces and codes are Apple's Vision**, not MediaPipe and ZXing: the
-  shots carry the same faces in the same header. In the simulator
+- **Faces and codes are Apple's Vision**. In the simulator
   Vision's face landmarks drift to nonsense and the newer code readers
   find nothing, so there it uses the face boxes with typical proportions,
   and the older reader. The looks are Core Image on sRGB values.
@@ -210,10 +206,10 @@ takes the photos: **one kiosk at a time**.
 - **A photo opens full screen** (`PhotoViewer`) from the review, the QR
   screen and a copy: pinch, double tap, swipe to the next, pull down to
   close, at the camera's full resolution. On the review, "Retake photo n"
-  is in there, so unlike the web, picking a photo is looking at it.
+  is in there, so picking a photo is looking at it.
 - The simulator has no camera: `BOOTH_CAMERA_PHOTO` is a file to use in
   its place, and `BOOTH_URL` the booth's address (debug builds only).
-- **Marcellus, not the web kiosk's Bodoni Moda**: Bodoni's hairlines
+- **Marcellus, not the admin page's Bodoni Moda**: Bodoni's hairlines
   vanish over a photo from a step back (a countdown "5" came apart into
   two pieces). It is also the face of the wedding's invitation, so an event
   named after a couple ("Ana & Bo", or "and") is set as their wordmark
@@ -241,18 +237,12 @@ moustache, a beard, lips and a bow tie. One is worn by every face in the
 photos, or a **mix** gives each guest their own. They are a choice on the
 session like the look, never a change to the files:
 
-- **Finding the faces.** In iPad mode the kiosk runs MediaPipe's face
-  detector (`components/kiosk/face-finder.ts`) with the **full-range**
-  BlazeFace model, on a 640 px copy of the frame, on the CPU: about
-  10 ms. The runtime and the model are served by the booth itself
-  (`public/mediapipe`; the model is checked in, the runtime copied from
-  node_modules), so nothing is fetched from the internet. It runs live
-  (20 times a second, `trackFaces` smoothing and following each face)
-  while the props are on screen, and once on each photo taken, whose
-  faces are stored on the shot (`shots.faces`, positions as fractions of
-  the unmirrored frame, with `shots.width` and `height`). A shot nobody
-  looked at (another camera, a detector that would not load) has null
-  faces and no props. With no detector, the props step is skipped.
+- **Finding the faces.** The app runs Vision (`App/Camera/Finders.swift`),
+  live while the props are on screen (`trackFaces` smoothing and following
+  each face), and on each photo taken, whose faces are stored on the shot
+  (`shots.faces`, positions as fractions of the unmirrored frame, with
+  `shots.width` and `height`). A shot nobody looked at (another camera)
+  has null faces and no props.
 - **Drawing them.** `placeProp` pins each prop's artwork to a point of
   the face (the eyes, the nose, the mouth), offset along the face's own
   axes, sized in face widths (the box, which does not shrink as a head
@@ -260,8 +250,8 @@ session like the look, never a change to the files:
   portrait (`e2e/fixtures/crew.jpg`: short hair, long hair and a bald
   head), a close-up of one face and the group tilted 15°, so a hat's
   brim sits in the hair, the halo floats clear of it and the bow tie
-  lands at the collar. The browser lays the whole frame out
-  behind each slot (`FramedPhoto`: the same centred cover crop) and
+  lands at the collar. The app draws them itself; admin and the TV, for a
+  session not composed yet, lay the whole frame out behind each slot (`FramedPhoto`: the same centred cover crop) and
   draws the SVG at those percentages (`PropLayer`); the compositor
   rasterises the same SVG with sharp at the same place on the frame
   (`packages/worker/src/props.ts`) before the frame is cut into slots,
@@ -277,6 +267,28 @@ session like the look, never a change to the files:
   `PROPS` (which gives the booth row's default, so `pnpm db:generate`),
   the id in `e2e/helpers.ts`; existing booths keep their stored list and
   the attendant turns new ones on in Setup.
+- **They are 3D models**: three.js code in `scripts/prop-models`,
+  built round a stand-in head in face widths with the eyes at the origin.
+  No 3D engine runs at the booth. `pnpm props:3d` photographs each model
+  once from 65 turns of the head (`VIEWS`: every 6° of yaw to 36°, every
+  10° of pitch to 20°), with what the head hides left out and the
+  prop's shadow on the face left in, and everything that draws a prop
+  takes the picture nearest the guest's turn: `placeProp` returns its
+  name (`view`) with the place, and swings a hat's pin with the head
+  (`ModelFit.depth`: how far behind the eyes it is). So the iPad, the
+  browser and sharp agree by construction, as they do for a drawing, and
+  twelve guests cost no more than one. The pictures live in
+  `packages/core/props`: the compositor reads them there, the iPad
+  project bundles that folder, and `apps/booth/scripts/props.mjs` copies
+  it to `public/props` before `dev` and `build`. Each has a `chip`,
+  trimmed to the prop, for tiles. `Face.turn` is Vision's yaw and pitch,
+  which only its face rectangles request gives: `FaceFinder` runs that first
+  and hands its faces to the landmarks request, which alone has no pitch;
+  the simulator has none, and draws every prop from the front. Live it follows with 2° of
+  slack (`TURN_SLACK`), so a still head's crown does not flicker between
+  two pictures. The renderer refuses a model that runs off its picture. A
+  prop with a `model` still has its drawing (`art`, `fit`): delete the
+  `model` in `PROPS` and it is worn again.
 - **Hats go by the head** (`Fit.by`: "head" for the crown to the cat ears,
   "face" for the rest). The iPad app measures each head, hair and all, from
   the guests' outline (Vision's person segmentation, `measureHead` in
@@ -284,13 +296,12 @@ session like the look, never a change to the files:
   widths, as `Face.head`. A hat's width and height above the eyes scale by
   it against `TYPICAL_HEAD`, within `HEAD_SCALE`. Live it is measured four
   times a second and settles slowly, and the photo keeps the head its guest
-  was followed with, so the hat prints the size it was posed in. No head (the web
-  kiosk and the simulator, which have no segmentation; two heads
-  touching) is a typical one, which is the fit as written.
+  was followed with, so the hat prints the size it was posed in. No head (the
+  simulator, which has no segmentation; two heads touching) is a typical one, which is the fit as written.
 - **The mix** gives every guest a different prop, and another in every
   photo. `prop` is "mix" (`PropChoice`; not in the catalogue, and offered
-  once two props are: `offersMix`) and `sessions.mix` is a deal per photo,
-  made by `dealProps` on the kiosk when Mix is tapped and stored whole, not
+  once two props are) and `sessions.mix` is a deal per photo,
+  made by the app (`PropsWorn.dealt`) when Mix is tapped and stored whole, not
   as a seed: nobody repeats a prop until they run out, a change in Setup
   never changes a session, and what a guest sees in a photo's countdown is
   what prints. Who wears which goes by **seat** (`Face.seat`): the live
@@ -320,8 +331,7 @@ climb from a classic to a wild one (`energyLadder`), with "Other
 ideas" drawing again. The pictures (`pose-art.ts`) are stick figures
 built from joint angles by one small figure builder, so every idea is
 one style and a new one is a line of numbers: ivory on nothing, in the
-same SVG subset as the props, shown as a data URL (`poseImageUrl`) in
-the plan and beside the idea on the countdown. On the iPad the live tracker counts the faces in the frame and
+same SVG subset as the props, rasterised for the app by `pnpm ipad:assets`. On the iPad the live tracker counts the faces in the frame and
 the plan is for that many (the most seen at once, so a face lost for a
 moment does not reshuffle it); with another camera, no detector or
 nobody in the frame yet, only what one person can do is suggested
@@ -331,7 +341,7 @@ them, and `POST /api/sessions` carries the plan as
 the booth offers them, and stores it on `sessions.poses`, fixed from
 then on, so a reload mid-count and a retake show the same ideas. The
 session's countdown is the booth's plus `POSE_READING_SECONDS`
-(`countdownWith`), time to read. `LiveScreen` shows the shot's idea
+(`countdownWith`), time to read. The countdown shows the shot's idea
 across the top from the first tick until the photo is taken, and the
 admin Live card names it. The guests who know what to do start without
 (`poses` null) at the booth's own countdown. Nothing about an idea
@@ -340,12 +350,12 @@ per-idea setting.
 
 ## How a screen works
 
-Every screen opens `GET /api/events` (Server-Sent Events) and redraws
+The app, admin and the TV each open `GET /api/events` (Server-Sent Events) and redraws
 from each **snapshot**: booth settings, component health, templates, the
 active session with its shots, the recent sessions, queue counts. One
 shape for the kiosk, admin and the TV. Commands are plain POSTs. The
-first message is the current state, so a Safari reload mid-session lands
-on the right screen.
+first message is the current state, so a screen restarted mid-session lands
+where the session is.
 
 `apps/booth/src/lib/bus.ts` holds one Postgres LISTEN per process and
 fans out to every stream; notifications are coalesced for 25 ms and a
@@ -378,8 +388,8 @@ link to put in the QR. Four variables, all optional:
   session ID goes (or a prefix it is appended to). `galleryLink` reads it
   into the snapshot (`qr`); unset or not an http(s) URL, the kiosk shows
   no QR at all, only the print, because a code that scans to nothing is a
-  broken promise, and Setup says so. The kiosk draws the QR in the page
-  from the link (`kiosk/qr-code.tsx`), so the tag never waits on an image.
+  broken promise, and Setup says so. The app draws the QR itself from the
+  link, so it never waits on an image.
 
 - `GALLERY_GUEST_URL` (the app, with `GALLERY_SYNC_TOKEN`): where a
   guest's scanned code is looked up; see **Whose photos they are**.
@@ -395,9 +405,7 @@ With no gallery configured a session is simply never `synced`, and the
 admin row says so.
 
 **Whose photos they are** (`packages/core/src/guests.ts`). In iPad mode
-the get-ready screen reads QR codes off the live camera
-(`kiosk/use-guest-tag.ts`: ZXing in a web worker, bundled, because
-Safari has no BarcodeDetector), and a guest holding up the one from
+the get-ready screen reads QR codes off the live camera, and a guest holding up the one from
 their invitation has the photos filed under their name. `guestCode`
 takes only links to `GALLERY_GUEST_URL`'s host, so no other code a guest
 holds up is sent anywhere. The kiosk asks `POST /api/kiosk/guest`, which
@@ -459,11 +467,12 @@ steps).
 
 ## The compositor (`packages/core/src/compositor.ts`, `packages/worker/src/compositor.ts`)
 
-Two renderers draw a session, and they must agree. Until it is
-composed, the browser lays the shots under the overlay itself
-(`Composite` in `apps/booth/src/components`) using the slot rectangles
-as percentages, with the look as CSS: that is the picker and the
-review. On `accepted` the worker's `composeSession` makes three JPEGs
+Three renderers draw a session, and they must agree. Until it is
+composed, each screen lays the shots under the overlay itself, using the
+slot rectangles: the app for the picker and the review
+(`App/Views/Composite.swift`, the look in Core Image), admin and the TV
+in the browser (`Composite` in `apps/booth/src/components`, as
+percentages, with the look as CSS). On `accepted` the worker's `composeSession` makes three JPEGs
 with sharp: the postcard (`compositePath`, always landscape at
 `PRINT_PX` and 300 dpi, a portrait layout turned a quarter clockwise),
 the web photo (`webPath`, 1600 px long edge, the layout's way up) and a
@@ -487,43 +496,36 @@ and the last attempt sends `compose_failed`, so the kiosk says so
 rather than waiting out the 60 s timeout. A reprint or a "send again"
 of a session with photos but no JPEGs composes it on demand.
 
-## The look (`apps/booth/src/app/globals.css`)
+## The look
 
 The gilded darkroom: velvet black with an aubergine cast, ivory type,
 and champagne gold as the one accent, for a dim venue where the screen
-is the brightest thing in the room. Bodoni Moda carries every big word
-(the event name, the countdown numeral, the titles), Instrument Sans
-the controls and the sentences, Geist Mono the attendant's data (session
-numbers, timestamps, a stepper's count); a time or a count a guest reads
-on the kiosk is Instrument Sans in tabular figures, because the mono
-there reads as a terminal, not an invitation. All three are variable
-WOFF2 files in `apps/booth/src/assets/fonts`, so the build fetches
-nothing, and each face states its weight range (`app/layout.tsx`)
-rather than leaving the browser to infer it. The kiosk
-is read from a step back in the dark, so its type runs a size up from
-admin's and nothing a guest reads is under 1rem; there are no kicker
-labels over headings, and a guest-facing apostrophe is a real one (’).
-The tokens are the `@theme` block, the shared pieces are
-classes there (`.tap`, `.btn`, `.card`, `.pill`, `.mat`, `.corner`) and
-`components/chrome.tsx` (the grain, the lamp, the invitation frame,
-the film corners, the aperture mark). `Composite` takes `mat` to show a
-print on its ivory mat, which is how every print appears: in the
-picker, on the review, on the QR screen, on the TV and in the attract
-loop's wall. One theme, no light mode.
+is the brightest thing in the room. The app has its own version of it
+(`App/Theme.swift`, see **The iPad app**); this is admin's and the TV's
+(`apps/booth/src/app/globals.css`). Bodoni Moda carries every big word,
+Instrument Sans the controls and the sentences, Geist Mono the
+attendant's data (session numbers, timestamps, a stepper's count). All
+three are variable WOFF2 files in `apps/booth/src/assets/fonts`, so the
+build fetches nothing, and each face states its weight range
+(`app/layout.tsx`) rather than leaving the browser to infer it. The
+tokens are the `@theme` block, the shared pieces are classes there
+(`.btn`, `.card`, `.pill`, `.mat`, `.corner`) and `components/chrome.tsx`
+(the grain, the lamp, the invitation frame, the aperture mark).
+`Composite` takes `mat` to show a print on its ivory mat. One theme, no
+light mode. In the app, nothing a guest reads is small: it is read from a
+step back in the dark. A guest-facing apostrophe is a real one (’).
 
 The kiosk's three sounds (a tick per countdown second, the shutter, a
 chime when the photos are in and again when the print is out) are
-synthesised with the Web Audio API in `kiosk/sounds.ts`, not fetched;
-iPadOS needs a gesture before audio plays, so the first tap unlocks
-the context. `booth.sounds` switches them off from Setup.
+synthesised in the app (`App/Sounds.swift`). `booth.sounds` switches them
+off from Setup.
 
 ## Decisions made
 
-- **HTTPS is Tailscale's job at the venue and Next's in dev.** Safari
-  gives the camera only to a secure context. `pnpm start` runs the built
+- **HTTPS is Tailscale's job at the venue and Next's in dev.** `pnpm start` runs the built
   app and the worker on 127.0.0.1, and `tailscale serve` (set up once by
   `ops/tailscale.sh`) answers at `https://<machine>.<tailnet>.ts.net`
-  with a certificate Safari already trusts and proxies to the app; Go's
+  with a certificate the iPad already trusts and proxies to the app; Go's
   proxy passes Server-Sent Events straight through. The iPad joins the
   tailnet and installs nothing, the controller keeps its own name (the
   tailnet name is set apart with `tailscale set --hostname`), and on one
@@ -557,9 +559,9 @@ the context. `booth.sounds` switches them off from Setup.
   own photos go, and one album beats two. The booth's end is generic
   (see **The gallery**), so a friend's party can point it anywhere that
   speaks the same POST, or nowhere.
-- **The kiosk can run on the internet.** `docker-compose.coolify.yml`
+- **The controller can run on the internet.** `docker-compose.coolify.yml`
   deploys Postgres, the worker and the booth app to Coolify as one
-  resource, and the iPad opens its domain; Coolify's certificate means
+  resource, and the iPad app is given its domain; Coolify's certificate means
   no private CA. `apps/booth/Dockerfile` and `packages/worker/Dockerfile`
   build from the repo root (`.dockerignore` keeps data, certs and `.env`
   out; the app's image copies the traced `standalone` server into a
@@ -568,17 +570,9 @@ the context. `booth.sounds` switches them off from Setup.
   `/data` volume as the same `node` user, and the worker applies
   migrations before the seed so a fresh database needs no manual step. The camera there is
   the iPad's (no USB), the printer is fake, and anyone with the URL
-  reaches the kiosk; `/admin` stays behind the password. Pages that
+  reaches the kiosk's API and the slideshow; `/admin` stays behind the password. Pages that
   read runtime secrets must be dynamic, because the image is built
   without them.
-- **The kiosk installs to the home screen.** `app/manifest.ts` asks for
-  `fullscreen`, which iPadOS shows as standalone with the status bar
-  drawn over the page (`black-translucent`); the screens pad around it
-  with `pt-safe-*` / `pb-safe-*` (globals.css), which are their usual
-  padding in a Safari tab. There is no service worker on purpose: the
-  kiosk is useless without the controller, and a cached shell would
-  serve a stale kiosk after a deploy. A home-screen app has its own
-  camera permission and cookies, separate from Safari's.
 - **The dev `.env` lives at the repo root** and is read by the worker,
   the db scripts and (through `next.config.ts`) the app.
 - **Delete on request** keeps the session row for the numbering and the
@@ -632,28 +626,21 @@ the context. `booth.sounds` switches them off from Setup.
 - **The kiosk's path is short and staged.** Attract, the layout, one
   get-ready screen (props, pose ideas and the guest's code together;
   skipped when the booth offers none of them), the countdown, the review, the QR. Where the
-  guests are shows as a strip of film frames (`kiosk/progress.tsx`)
+  guests are shows as a strip of film frames
   counting only the screens this visit shows, never as a "Step n of m"
   label over the heading. The review opens on the print alone, centred
   on its mat with the chime, for two seconds or until a tap, then the
-  choices come in (a view transition glides the print into its column);
-  only when this screen watched the photos being taken, so a reload
-  lands straight on the choices. A photo on the review's print is a
-  button: tapped, "Retake photo n" redoes that one alone.
+  choices come in; only when this screen watched the photos being taken,
+  so a restart lands straight on the choices.
 - **The kiosk works either way up.** Every screen with a print or a
   viewfinder beside its choices lays them side by side in landscape and
-  stacks them in portrait (Tailwind's `landscape:` and `portrait:`
-  variants), where the looks become a row of tiles and the props two
-  rows of seven. A print with a line under it (the take-away without a
-  QR, a guest's copy) is sized to its own shape with `printRatio`, so
-  the two stay together however tall the screen. Admin is one column
+  stacks them in portrait. Admin is one column
   on a phone, two from `xl` up.
 - **Throwing photos away takes two taps.** Start over (while posing and
   on the review) and Retake all (which redoes every photo, and says how
-  many) are `ConfirmTap`s (`kiosk/guards.tsx`): the first tap turns the
-  button claret and asks again, and lets go after 3 s, so a stray finger
+  many) ask first: the first tap turns the button claret and asks again, and lets go after 3 s, so a stray finger
   or the back of a hand holding a drink costs nothing. Retaking one
-  photo is two taps the same way: picking it, then its button. While prints are paused
+  photo is two taps the same way: opening it, then its button. While prints are paused
   (`printsPaused`: the printer down, no paper or ink) the attract screen
   says so beside Begin, so a group learns it before they pose. A failed
   session tells the guest what it means for their photos (every photo
@@ -684,10 +671,23 @@ the context. `booth.sounds` switches them off from Setup.
   changes like everything else does and is fixed once the print is on
   its way. A retake keeps it and poses through it. The shots on disk are
   the camera's own frames. `packages/core/src/filters.ts` is the one
-  catalogue: each filter is a `Look` (grayscale, sepia, saturate,
-  contrast, brightness) that `cssFilter` turns into CSS for `Composite`
-  and the viewfinder, and that `applyLook` applies to pixels for the
+  catalogue: each filter is a `Look` that the app draws with Core Image, that
+  `cssFilter` turns into CSS for `Composite`, and that `applyLook` applies to pixels for the
   compositor with the same arithmetic, so the print matches the screen.
+  A look is up to three things. The CSS functions (grayscale, sepia,
+  saturate, contrast, brightness) are all the first five have. A `grade`
+  (Crisp, Golden hour, Film, Noir, Dreamy, Disposable) is what those have
+  no word for, an S-curve, raised blacks and tinted shadows and
+  highlights, kept to a matrix and a cubic per channel because Core Image
+  (`CIColorPolynomial`), SVG (`LookFilters`, on every page) and
+  `applyLook` can each draw exactly that; the app is given the steps
+  worked out. A `finish` is what depends on where in the photo a pixel
+  is: a glow, a light leak, dark corners, grain. The last three are
+  pictures (`pnpm looks`) laid over each photo, after its props and its
+  mirror, by `drawFinish` in the worker, `.finished` in the app and
+  `CoveredPhoto` in the browser. The live viewfinder leaves the glow out:
+  it would be a second camera, blurred at every frame. More than five
+  looks on offer are a grid on the review.
   Because the choice is made on the review, the JPEGs are composed on
   `accepted`, after it.
   `booth.filters` is which ones the attendant offers; with one on offer
@@ -698,16 +698,11 @@ the context. `booth.sounds` switches them off from Setup.
   `Composite` draws the photos with `scaleX(-1)` (the overlay stays),
   and the compositor flops them with sharp. Off by default: the
   true frame is what a DSLR gives, and text in the shot reads correctly.
-- **The face tracker is MediaPipe, not jeeliz.** jeelizFaceFilter was
-  the first choice and was tested on public-domain NASA portraits in
-  WebKit and Chromium: it tracks one close face well (with full 3D head
-  rotation) but finds nothing smaller than about 13% of the frame's
-  width, however its scan is set, so of a three- or seven-person group
-  it found none. Guests stand a metre or two from an ultra-wide front
-  camera, where a face is 5 to 10% of the frame. MediaPipe's full-range
-  BlazeFace found all three and all seven. It gives a box and six points
-  (eyes, nose, mouth, ears) rather than a 3D pose, which is what flat
-  props need; there is no 3D head turn.
+- **3D props are pictures, not a live 3D scene.** ARKit follows three
+  faces at most, and a group is seven; a 3D engine on the iPad would also
+  have to be matched pixel for pixel on the controller for the print.
+  Photographing each model from every turn once keeps the screen and the
+  print the same by construction (see **Props**).
 
 ## Phases
 

@@ -1,8 +1,7 @@
 import Foundation
 
 /// When the iPad takes the photo: at the kiosk's own zero, held until the
-/// session says `capturing`, then handed over. A port of
-/// `packages/core/src/kiosk-capture.ts`; one countdown is one episode,
+/// session says `capturing`, then handed over. One countdown is one episode,
 /// keyed by session, shot and deadline, so a retry is a new episode and a
 /// late snapshot repeating the old deadline is not.
 public struct CaptureEpisode: Equatable, Sendable {

@@ -235,7 +235,3 @@ export const POSE_ART: Record<PoseId, Art> = {
     figure({ x: 142, s: 0.6, face: "grin", lean: -12, arms: { l: { a: 60 }, r: { a: 18 } }, legs: { l: { a: 36, bend: -70 }, r: { a: 36, bend: -70 } } }),
   ),
 };
-
-export function poseImageUrl(id: PoseId): string {
-  return `data:image/svg+xml,${encodeURIComponent(POSE_ART[id].svg)}`;
-}

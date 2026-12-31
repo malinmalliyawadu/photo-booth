@@ -1,9 +1,11 @@
 import Foundation
 
 /// The looks, props, pose ideas and timings, written out of `packages/core`
-/// by `pnpm ipad:assets`, so both kiosks offer the same things.
+/// by `pnpm ipad:assets`, so the app and the controller know the same things.
 public struct Catalogue: Decodable, Sendable {
   public let filters: [Filter]
+  /// How far a glow spreads, as a share of the photo's longer side.
+  public let glowRadius: Double
   public let props: [Prop]
   public let poses: [Pose]
   public let timings: Timings
@@ -11,6 +13,23 @@ public struct Catalogue: Decodable, Sendable {
   public let maxFaces: Int
   public let facesHeader: String
   public let head: HeadRule
+  /// What a head seems to turn while it is still, in degrees.
+  public let turnSlack: Double
+  public let views: Views
+
+  /// The turns the 3D props are pictured at: every `step` degrees as far as `most` either way.
+  public struct Views: Decodable, Sendable {
+    public struct Angles: Decodable, Sendable {
+      public let step, most: Double
+      func within(_ degrees: Double) -> Double { min(most, max(-most, degrees)) }
+      /// Halves round up, as in core.
+      func nearest(_ degrees: Double) -> Int { Int((within(degrees) / step + 0.5).rounded(.down) * step) }
+    }
+    public let yaw, pitch: Angles
+
+    /// The picture for a head turned like this: the nearest, and past the last the last.
+    func name(_ turn: Turn?) -> String { "\(yaw.nearest(turn?.yaw ?? 0))_\(pitch.nearest(turn?.pitch ?? 0))" }
+  }
 
   /// The head the props are drawn for, how far a hat goes from it, and how fast a followed one settles.
   public struct HeadRule: Decodable, Sendable {
@@ -52,7 +71,10 @@ public struct Prop: Decodable, Identifiable, Sendable {
   public let id: String
   public let name: String
   public let fit: Fit
+  /// The artwork's shape; a 3D model's pictures are square.
   public let art: Extent?
+  /// Whether it is a 3D model, with a picture for every turn of a head.
+  public var isModel: Bool { fit.depth != nil }
 
   public struct Fit: Decodable, Sendable {
     public enum Pin: String, Decodable, Sendable { case eyes, nose, mouth }
@@ -67,6 +89,8 @@ public struct Prop: Decodable, Identifiable, Sendable {
     public let width: Double
     /// The point of the artwork that goes on the pin, as fractions of it.
     public let pin: FacePoint
+    /// How far behind the face a model's pin is, in face widths; nil for a drawing.
+    public let depth: Double?
   }
 }
 
@@ -121,6 +145,8 @@ public struct PropsWorn: Encodable, Equatable, Sendable {
 /// Where one prop goes on one face, in the frame's pixels: the artwork's
 /// middle, its size, and its turn in degrees clockwise.
 public struct PropPlacement: Codable, Equatable, Sendable {
+  /// Which picture of a model; nil for a drawing, which has the one.
+  public var view: String?
   public var x, y, width, height, angle: Double
 }
 
@@ -158,14 +184,28 @@ public func placeProp(_ prop: Prop, on face: Face, frame: Extent) -> PropPlaceme
   let rule = Catalogue.shared.head
   let head = (fit.by == .head ? face.head : nil) ?? rule.typical
   func scale(_ ratio: Double) -> Double { min(rule.scale.most, max(rule.scale.least, ratio)) }
-  let width = fit.width * axes.size * scale(head.width / rule.typical.width)
+  let wider = scale(head.width / rule.typical.width)
+  let width = fit.width * axes.size * wider
   let height = width * art.height / art.width
-  let offset = along(fit.offset.x * axes.size, fit.offset.y * axes.size * scale(head.top / rule.typical.top))
+  var from = FacePoint(x: fit.offset.x, y: fit.offset.y * scale(head.top / rule.typical.top))
+  if let depth = fit.depth { from = swung(from, depth: depth * wider, face.turn) }
+  let offset = along(from.x * axes.size, from.y * axes.size)
   let toMiddle = along((0.5 - fit.pin.x) * width, (0.5 - fit.pin.y) * height)
   return PropPlacement(
+    view: prop.isModel ? Catalogue.shared.views.name(face.turn) : nil,
     x: pin.x + offset.x + toMiddle.x, y: pin.y + offset.y + toMiddle.y,
     width: width, height: height, angle: axes.angle * 180 / .pi
   )
+}
+
+/// Where a point of the head is seen once the head is turned about its eyes:
+/// `at` along the face, `depth` behind it. No further than the pictures go.
+private func swung(_ at: FacePoint, depth: Double, _ turn: Turn?) -> FacePoint {
+  guard let turn else { return at }
+  let views = Catalogue.shared.views
+  let yaw = views.yaw.within(turn.yaw) * .pi / 180, pitch = views.pitch.within(turn.pitch) * .pi / 180
+  let back = depth * cos(pitch) + at.y * sin(pitch)
+  return FacePoint(x: at.x * cos(yaw) - back * sin(yaw), y: at.y * cos(pitch) - depth * sin(pitch))
 }
 
 /// A close-up of one face for a swatch: `zoom` face widths across, centred

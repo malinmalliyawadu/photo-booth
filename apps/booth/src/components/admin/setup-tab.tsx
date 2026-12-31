@@ -8,7 +8,6 @@ import {
   FILTERS,
   GUEST_COPY_LIMIT_MAX,
   PROPS,
-  cssFilter,
   propImageUrl,
   type CameraMode,
   type FilterId,
@@ -17,7 +16,7 @@ import {
   type PropId,
 } from "@booth/core";
 import type { TemplateRow } from "@booth/db";
-import { Composite, samplePhotos } from "@/components/composite";
+import { Composite, CoveredPhoto, samplePhotos } from "@/components/composite";
 import { patch } from "@/components/use-snapshot";
 import { Row, Section, Segmented, Stepper } from "./controls";
 import { useAdmin } from "./shell";
@@ -218,7 +217,9 @@ function FilterToggles({ offered, onChange }: { offered: FilterId[]; onChange: (
         return (
           <li key={f.id}>
             <label className={`flex items-center gap-3 rounded-xl p-2 ring-1 ${on ? "bg-velvet ring-gold/40" : "bg-velvet ring-velvet-edge"}`}>
-              <img src="/samples/sample-1.jpg" alt="" className="h-10 w-14 shrink-0 rounded-sm object-cover" style={{ filter: cssFilter(f.id) }} />
+              <span className="relative h-10 w-14 shrink-0 overflow-hidden rounded-sm">
+                <CoveredPhoto photo="/samples/sample-1.jpg" box={{ width: 14, height: 10 }} filter={f.id} />
+              </span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">{f.name}</span>
               <input
                 type="checkbox"
