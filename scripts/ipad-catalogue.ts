@@ -29,15 +29,19 @@ import {
   lookSteps,
   applyLook,
   placeProp,
+  propFor,
+  seatFaces,
   planPoses,
   printsPaused,
   sessionLink,
   timeoutWarning,
   trackFaces,
   viewfinderCrop,
+  wearing,
   type CopyBooth,
   type CopySession,
   type Face,
+  type PropId,
   type TrackedFace,
 } from "../packages/core/src/index";
 
@@ -135,6 +139,18 @@ export function parity() {
     viewfinder: FRAMES.flatMap((frame) => [1, 2, 3].map((shot) => ({ frame, slots, shot, crop: viewfinderCrop(frame, slots, shot) }))),
     placement: FRAMES.flatMap((frame) =>
       [LEVEL, TILTED].flatMap((face) => PROP_IDS.map((prop) => ({ frame, face, prop, placed: placeProp(face, prop, frame) }))),
+    ),
+    seating: [
+      { followed: tracking[2]!.tracked, faces: [TILTED, moved(LEVEL, 0.02, 0), moved(LEVEL, 0.3, 0)] },
+      { followed: tracking[1]!.tracked, faces: [moved(LEVEL, -0.3, 0), LEVEL] },
+      { followed: [], faces: [TILTED, LEVEL] },
+    ].map((c) => ({ ...c, seated: seatFaces(c.faces, c.followed) })),
+    wearing: [undefined, 0, 1, 2, 5].flatMap((seat) =>
+      [1, 2, 3].flatMap((shot) =>
+        [{ prop: "mix" as const, mix: [["shades", "crown", "veil"], ["veil", "shades", "crown"]] as PropId[][] }, { prop: "beard" as const, mix: null }].map((worn) => {
+          return { ...worn, seat: seat ?? null, index: 1, shot, wears: propFor(wearing(worn, shot), { seat }, 1) };
+        }),
+      ),
     ),
     faceCrop: FRAMES.flatMap((frame) => [LEVEL, TILTED].map((face) => ({ frame, face, aspect: 4 / 3, crop: faceCrop(face, frame, 4 / 3) }))),
     looks: FILTERS.map(({ id, look }) => ({

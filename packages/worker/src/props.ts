@@ -6,16 +6,16 @@
  * it off too.
  */
 import sharp, { type OverlayOptions } from "sharp";
-import { placeProp, propById, type Face, type PropId, type Size } from "@booth/core";
+import { placeProp, propById, propFor, type Face, type Size, type Wearing } from "@booth/core";
 
 /** `frame` is raw sRGB, three channels; the result is the same frame with the props on it. */
-export async function drawProps(frame: Buffer, size: Size, faces: readonly Face[], id: PropId): Promise<Buffer> {
-  const { art } = propById(id);
-  if (!art || faces.length === 0) return frame;
+export async function drawProps(frame: Buffer, size: Size, faces: readonly Face[], worn: Wearing): Promise<Buffer> {
   const overlays: OverlayOptions[] = [];
-  for (const face of faces) {
+  for (const [i, face] of faces.entries()) {
+    const id = propFor(worn, face, i);
+    const { art } = propById(id);
     const placed = placeProp(face, id, size);
-    if (!placed) continue;
+    if (!art || !placed) continue;
     const width = Math.max(1, Math.round(placed.width));
     const height = Math.max(1, Math.round(placed.height));
     // Rasterised at the size it is drawn, not scaled from a small one:

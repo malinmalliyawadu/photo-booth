@@ -1,19 +1,21 @@
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import {
   ACTIVE_PHASES,
-  DEFAULT_PROP,
+  NO_PROPS,
   beginSession,
   countdownWith,
+  fitsShots,
   defaultFilter,
   newShortId,
   offeredFilters,
   offeredProps,
   parseFaces,
+  propsOffered,
   transition,
   type Face,
   type FilterId,
   type PoseId,
-  type PropId,
+  type PropsWorn,
   type SessionEvent,
   type SessionState,
   type Transition,
@@ -48,6 +50,7 @@ export function rowToState(row: SessionRow): SessionState {
     reason: row.reason,
     filter: row.filter,
     prop: row.prop,
+    mix: row.mix,
     mirrored: row.mirrored,
     redo: row.redo,
   };
@@ -65,6 +68,7 @@ function stateToColumns(state: SessionState) {
     reason: state.reason,
     filter: state.filter,
     prop: state.prop,
+    mix: state.mix,
     mirrored: state.mirrored,
     redo: state.redo,
     updatedAt: new Date(),
@@ -99,7 +103,7 @@ export interface GuestTag {
  */
 export async function startSession(
   templateId: string,
-  prop: PropId = DEFAULT_PROP,
+  props: PropsWorn = NO_PROPS,
   poses: PoseId[] | null = null,
   guest: GuestTag | null = null,
   now = new Date(),
@@ -114,8 +118,11 @@ export async function startSession(
     }
     const template = await tx.query.templates.findFirst({ where: eq(templates.id, templateId) });
     if (!template || !template.active) throw new SessionError("That layout is not offered right now", 400);
-    if (prop !== DEFAULT_PROP && !offeredProps(settings.props).includes(prop)) {
+    if (!propsOffered(props, offeredProps(settings.props))) {
       throw new SessionError("Those props are not offered right now", 400);
+    }
+    if (!fitsShots(props, template.shotCount)) {
+      throw new SessionError(`That layout takes ${template.shotCount} photos, not ${props.mix?.length}`, 400);
     }
     if (poses && !settings.poseIdeas) throw new SessionError("Pose ideas are not offered right now", 400);
     if (poses && poses.length !== template.shotCount) {
@@ -129,7 +136,7 @@ export async function startSession(
         shotCount: template.shotCount,
         countdownSeconds: countdownWith(settings.countdownSeconds, poses !== null),
         filter: defaultFilter(offeredFilters(settings.filters)),
-        prop,
+        props,
       },
       now,
     );
@@ -229,13 +236,13 @@ export async function chooseFilter(id: string, filter: FilterId): Promise<Sessio
   return commandSession(id, { type: "filter_chosen", filter });
 }
 
-/** The guest picked other props on the review screen: no props, or ones the booth offers. */
-export async function chooseProp(id: string, prop: PropId): Promise<SessionRow> {
+/** The guest picked other props on the review screen: none, one the booth offers, or a mix of those. */
+export async function chooseProps(id: string, props: PropsWorn): Promise<SessionRow> {
   const settings = await readBooth(db);
-  if (prop !== DEFAULT_PROP && !offeredProps(settings.props).includes(prop)) {
+  if (!propsOffered(props, offeredProps(settings.props))) {
     throw new SessionError("Those props are not offered right now", 400);
   }
-  return commandSession(id, { type: "prop_chosen", prop });
+  return commandSession(id, { type: "prop_chosen", props });
 }
 
 /** The guest flipped the photos on the review screen, or flipped them back. */

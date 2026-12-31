@@ -63,6 +63,49 @@ public func propChoices(_ offered: [String]) -> [Prop] {
   ([Prop.none] + offered.filter { $0 != Prop.none }).compactMap(Catalogue.shared.prop)
 }
 
+/// What a session wears: one prop on everybody, or a mix, which gives each
+/// guest their own, and another in every photo. The shape the booth's API
+/// takes and sends.
+public struct PropsWorn: Encodable, Equatable, Sendable {
+  public static let mixed = "mix"
+  public static let none = PropsWorn(Prop.none)
+
+  public let prop: String
+  /// For a mix, a deal for each photo; a guest wears the prop at their seat, round again past the end.
+  public let mix: [[String]]?
+
+  public init(_ prop: String, mix: [[String]]? = nil) {
+    self.prop = prop
+    self.mix = mix
+  }
+
+  /// A mix of the props on offer: shuffled, and for each photo turned round
+  /// the guests by a different amount, so nobody wears one twice until they
+  /// run out. Dealt again, the first guest's first always changes, so a tap
+  /// never seems to do nothing.
+  public static func dealt(_ offered: [String], shots: Int, after before: PropsWorn? = nil) -> PropsWorn {
+    let deal = offered.filter { $0 != Prop.none }.shuffled()
+    guard !deal.isEmpty else { return .none }
+    let turns = deal.indices.shuffled()
+    let again = before?.mix?.first?.first == deal[turns[0]] ? 1 : 0
+    return PropsWorn(mixed, mix: (0..<shots).map { shot in
+      deal.indices.map { seat in deal[(seat + turns[shot % turns.count] + again) % deal.count] }
+    })
+  }
+
+  public var isMix: Bool { prop == Self.mixed }
+  /// Every prop somebody may be wearing.
+  public var all: Set<String> { isMix ? Set((mix ?? []).joined()) : [prop] }
+
+  /// What one face wears in a photo; `index` is its place there, for a face with no seat.
+  public func wears(_ seat: Int?, index: Int, shot: Int) -> String {
+    guard isMix else { return prop }
+    guard let mix, !mix.isEmpty else { return Prop.none }
+    let deal = mix[(shot - 1) % mix.count]
+    return deal.isEmpty ? Prop.none : deal[(seat ?? index) % deal.count]
+  }
+}
+
 /// Where one prop goes on one face, in the frame's pixels: the artwork's
 /// middle, its size, and its turn in degrees clockwise.
 public struct PropPlacement: Codable, Equatable, Sendable {

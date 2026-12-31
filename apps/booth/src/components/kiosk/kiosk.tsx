@@ -11,7 +11,7 @@ import {
   type CopyBooth,
   type FilterId,
   type PoseId,
-  type PropId,
+  type PropsWorn,
 } from "@booth/core";
 import type { Snapshot } from "@booth/db";
 import { post, useSnapshot } from "@/components/use-snapshot";
@@ -111,8 +111,8 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
   }, []);
 
   const start = useCallback(
-    (templateId: string, prop?: PropId, poses: PoseId[] | null = null, guest: { code: string; name: string | null } | null = null) =>
-      command("/api/sessions", { templateId, prop, poses, guest }),
+    (templateId: string, props?: PropsWorn, poses: PoseId[] | null = null, guest: { code: string; name: string | null } | null = null) =>
+      command("/api/sessions", { templateId, ...props, poses, guest }),
     [command],
   );
   const dismissEnded = useCallback(() => setDismissed(followed), [followed]);
@@ -196,7 +196,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
           progress={progress("ready")}
           busy={busy}
           error={error}
-          onStart={(prop, poses, guest) => start(trial.id, prop, poses, guest)}
+          onStart={(props, poses, guest) => start(trial.id, props, poses, guest)}
           onBack={backFromReady}
         />
       ) : away === "picker" ? (
@@ -246,7 +246,7 @@ export function Kiosk({ initial }: { initial: Snapshot }) {
             sounds={sounds}
             busy={busy}
             onFilter={(filter: FilterId) => command(url("filter"), { filter })}
-            onProp={(prop: PropId) => command(url("prop"), { prop })}
+            onProp={(props: PropsWorn) => command(url("prop"), props)}
             onMirror={(mirrored: boolean) => command(url("mirror"), { mirrored })}
             onAccept={() => command(url("accept"))}
             onRetake={(shot?: number) => command(url("retake"), shot === undefined ? undefined : { shot })}

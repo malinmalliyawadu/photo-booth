@@ -98,6 +98,8 @@ public struct Session: Decodable, Equatable, Identifiable, Sendable {
   public var templateId: String
   public var filter: String
   public var prop: String
+  /// A deal for each photo when `prop` is a mix.
+  public var mix: [[String]]?
   public var mirrored: Bool
   public var poses: [String]?
   public var guestName: String?
@@ -117,6 +119,8 @@ public struct Session: Decodable, Equatable, Identifiable, Sendable {
   public var thumbUrl: String?
   public var createdAt: Date
   public var deleted: Bool
+
+  public var props: PropsWorn { PropsWorn(prop, mix: mix) }
 }
 
 public struct Shot: Decodable, Equatable, Sendable {

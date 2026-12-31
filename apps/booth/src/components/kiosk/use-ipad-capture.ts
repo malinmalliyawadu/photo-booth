@@ -7,12 +7,13 @@ import {
   frameTaken,
   planCapture,
   sameEpisode,
+  seatFaces,
   sendFailed,
   type CaptureEpisode,
   type CaptureView,
   type Face,
 } from "@booth/core";
-import type { FaceFinder } from "./face-finder";
+import { followedFaces, type FaceFinder } from "./face-finder";
 
 /**
  * How long the white screen lights the guests before the frame is read.
@@ -166,7 +167,7 @@ class CaptureController {
     const finder = this.finder();
     if (!finder) return null;
     try {
-      return finder.find(canvas, canvas.width, canvas.height);
+      return seatFaces(finder.find(canvas, canvas.width, canvas.height), followedFaces());
     } catch (err) {
       console.warn("Face detection failed on the photo", err);
       return null;

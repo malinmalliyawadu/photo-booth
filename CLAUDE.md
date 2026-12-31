@@ -190,6 +190,13 @@ takes the photos: **one kiosk at a time**.
   Vision's face landmarks drift to nonsense and the newer code readers
   find nothing, so there it uses the face boxes with typical proportions,
   and the older reader. The looks are Core Image on sRGB values.
+- **A shot is a burst of three** (`Burst`, 250 ms apart) under a flash that is
+  the white screen at the iPad's full brightness (`ScreenLight`, put back
+  after). `bestFrame` in BoothKit keeps one: the most guests with their eyes
+  open, each measured against their own widest in the burst, then Vision's
+  capture quality if clearly better, then the earliest. Only that frame and
+  its faces are sent, so the booth sees one photo as always. Frames later
+  than 1.5 s are not waited for. In the simulator the eyes are never judged.
 - **Liquid Glass is for controls only** (buttons, panels, status lines),
   never glass on glass, and never on a photo or the camera. The controls are
   the system's; Marcellus is for the big words and SF for everything else.
@@ -226,10 +233,11 @@ takes the photos: **one kiosk at a time**.
 ## Props (`packages/core/src/faces.ts`, `props.ts`, `prop-art.ts`)
 
 Face filters, as a photo booth's props: a crown, a tiara, a flower
-crown, a halo, a top hat, a party hat, bunny ears, heart glasses, gold
-specs, a masquerade mask, a moustache and a bow tie, worn by every face
-in the photos. They are a choice on the session like the look, never a change
-to the files:
+crown, a veil, a halo, a top hat, a cowboy hat, a party hat, bunny ears,
+cat ears, heart glasses, shades, gold specs, a masquerade mask, a
+moustache, a beard, lips and a bow tie. One is worn by every face in the
+photos, or a **mix** gives each guest their own. They are a choice on the
+session like the look, never a change to the files:
 
 - **Finding the faces.** In iPad mode the kiosk runs MediaPipe's face
   detector (`components/kiosk/face-finder.ts`) with the **full-range**
@@ -265,9 +273,21 @@ to the files:
   `PROPS` (which gives the booth row's default, so `pnpm db:generate`),
   the id in `e2e/helpers.ts`; existing booths keep their stored list and
   the attendant turns new ones on in Setup.
+- **The mix** gives every guest a different prop, and another in every
+  photo. `prop` is "mix" (`PropChoice`; not in the catalogue, and offered
+  once two props are: `offersMix`) and `sessions.mix` is a deal per photo,
+  made by `dealProps` on the kiosk when Mix is tapped and stored whole, not
+  as a seed: nobody repeats a prop until they run out, a change in Setup
+  never changes a session, and what a guest sees in a photo's countdown is
+  what prints. Who wears which goes by **seat** (`Face.seat`): the live
+  tracker gives each new face the lowest free one, and `seatFaces` gives a
+  photo's faces the seats of the guests followed into it. A guest lost for
+  more than a second may come back in another seat. `wearing(props, shot)`
+  is what one photo is in and `propFor` what one face wears; every renderer
+  goes through them. Tapping Mix again deals again.
 - **Choosing.** After the layout, the get-ready screen (`ReadyScreen`)
   shows the viewfinder with the props on live; the guests start the
-  countdown in the ones they like (`POST /api/sessions` with `prop`),
+  countdown in the ones they like (`POST /api/sessions` with `prop`, and `mix` for a mix),
   pose in them, and may change them on the review, where each swatch is
   the biggest face in the first photo wearing that prop (`prop_chosen`,
   review only). `booth.props` is which ones the attendant offers; none

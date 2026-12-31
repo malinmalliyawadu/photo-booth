@@ -19,6 +19,9 @@ public struct Face: Codable, Hashable, Sendable {
   public var nose: FacePoint
   public var mouth: FacePoint
   public var score: Double
+  /// Which guest this is, as the live picture followed them: a mix of props
+  /// goes by it, so a guest poses and prints in the same one.
+  public var seat: Int?
 
   public init(box: Crop, eyes: (FacePoint, FacePoint), nose: FacePoint, mouth: FacePoint, score: Double) {
     self.box = box
@@ -35,6 +38,7 @@ public struct Face: Codable, Hashable, Sendable {
     nose = try c.decode(FacePoint.self, forKey: .nose)
     mouth = try c.decode(FacePoint.self, forKey: .mouth)
     score = try c.decode(Double.self, forKey: .score)
+    seat = try c.decodeIfPresent(Int.self, forKey: .seat)
     guard eyes.count == 2 else {
       throw DecodingError.dataCorruptedError(forKey: .eyes, in: c, debugDescription: "a face has two eyes")
     }
@@ -69,10 +73,12 @@ public func facesHeader(_ faces: [Face]) -> String? {
   func round(_ v: Double) -> Double { (v * 10_000).rounded() / 10_000 }
   func point(_ p: FacePoint) -> FacePoint { FacePoint(x: round(p.x), y: round(p.y)) }
   let rounded = faces.map { f in
-    Face(
+    var face = Face(
       box: Crop(x: round(f.box.x), y: round(f.box.y), width: round(f.box.width), height: round(f.box.height)),
       eyes: (point(f.eyes[0]), point(f.eyes[1])), nose: point(f.nose), mouth: point(f.mouth), score: round(min(1, max(0, f.score)))
     )
+    face.seat = f.seat
+    return face
   }
   return (try? JSONEncoder().encode(rounded)).flatMap { String(data: $0, encoding: .utf8) }
 }
@@ -82,9 +88,18 @@ public func facesHeader(_ faces: [Face]) -> String? {
 /// of the crown.
 public struct TrackedFace: Hashable, Identifiable, Sendable {
   public var id: Int
+  /// The guest's place in a mix of props: the lowest one free when they came in.
+  public var seat: Int
   public var face: Face
   /// Milliseconds on the caller's clock.
   public var seenAt: Double
+
+  /// The face with its seat on it, as a photo's faces have.
+  public var seatedFace: Face {
+    var face = face
+    face.seat = seat
+    return face
+  }
 }
 
 public struct FaceTracker: Sendable {
@@ -92,30 +107,60 @@ public struct FaceTracker: Sendable {
   private var lastId = 0
 
   public init() {}
+  init(following faces: [TrackedFace]) { self.faces = faces }
 
   /// Each face found takes over the nearest one followed, within a face's
   /// width, and moves towards it: all the way when it moved a lot, a third
-  /// of the way when it is only the detector's jitter.
+  /// of the way when it is only the detector's jitter. A new one takes the
+  /// lowest seat nobody has, so nobody else's prop changes.
   public mutating func update(_ detected: [Face], now: Double) {
     var free = faces
     var next: [TrackedFace] = []
+    var arrived: [Face] = []
     for face in detected {
-      let eye = face.eyeMiddle
-      let nearest = free.indices
-        .map { i in (i, hypot(eye.x - free[i].face.eyeMiddle.x, eye.y - free[i].face.eyeMiddle.y)) }
-        .filter { i, distance in distance < max(face.box.width, free[i].face.box.width) }
-        .min { $0.1 < $1.1 }
-      guard let (index, distance) = nearest else {
-        lastId += 1
-        next.append(TrackedFace(id: lastId, face: face, seenAt: now))
+      guard let (index, distance) = Self.nearest(to: face, in: free) else {
+        arrived.append(face)
         continue
       }
       let was = free.remove(at: index)
       let alpha = min(1, max(1.0 / 3, distance / (0.25 * face.box.width)))
-      next.append(TrackedFace(id: was.id, face: was.face.blended(to: face, alpha: alpha), seenAt: now))
+      next.append(TrackedFace(id: was.id, seat: was.seat, face: was.face.blended(to: face, alpha: alpha), seenAt: now))
     }
     next += free.filter { now - $0.seenAt < Catalogue.shared.timings.faceGraceMs }
+    var seats = Set(next.map(\.seat))
+    for face in arrived {
+      lastId += 1
+      next.append(TrackedFace(id: lastId, seat: Self.takeSeat(&seats), face: face, seenAt: now))
+    }
     faces = next.sorted { $0.id < $1.id }
+  }
+
+  /// The faces found in a photo, each in the seat of the guest followed
+  /// there; the rest take the lowest seats free, from the frame's left.
+  public func seated(_ found: [Face]) -> [Face] {
+    var free = faces
+    let known = found.map { face in Self.nearest(to: face, in: free).map { free.remove(at: $0.index).seat } }
+    var seats = Set(known.compactMap(\.self))
+    return zip(found, known).map { face, seat in
+      var face = face
+      face.seat = seat ?? Self.takeSeat(&seats)
+      return face
+    }
+  }
+
+  /// The nearest of the faces whose eyes are within one face's width.
+  private static func nearest(to face: Face, in free: [TrackedFace]) -> (index: Int, distance: Double)? {
+    let eye = face.eyeMiddle
+    return free.indices
+      .map { i in (index: i, distance: hypot(eye.x - free[i].face.eyeMiddle.x, eye.y - free[i].face.eyeMiddle.y)) }
+      .filter { $0.distance < max(face.box.width, free[$0.index].face.box.width) }
+      .min { $0.distance < $1.distance }
+  }
+
+  private static func takeSeat(_ taken: inout Set<Int>) -> Int {
+    var seat = 0
+    while !taken.insert(seat).inserted { seat += 1 }
+    return seat
   }
 
   public mutating func reset() { faces = [] }

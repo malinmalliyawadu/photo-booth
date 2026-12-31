@@ -27,7 +27,7 @@ struct Composite: View {
   var photos: [Int: Photo] = [:]
   var composed: String?
   var look = Look.unchanged
-  var prop = Prop.none
+  var props = PropsWorn.none
   var mirrored = false
   /// Makes each photo a button, for looking closely: called with its shot.
   var onSlot: ((Int) -> Void)?
@@ -47,19 +47,19 @@ struct Composite: View {
     photos = Self.photos(session)
     composed = session.webUrl
     look = Catalogue.shared.filter(session.filter)?.look ?? .unchanged
-    prop = session.prop
+    props = session.props
     mirrored = session.mirrored
   }
 
   init(
-    template: Template, photos: [Int: Photo] = [:], composed: String? = nil, look: Look = .unchanged, prop: String = Prop.none, mirrored: Bool = false,
+    template: Template, photos: [Int: Photo] = [:], composed: String? = nil, look: Look = .unchanged, props: PropsWorn = .none, mirrored: Bool = false,
     zoom: Namespace.ID? = nil, onSlot: ((Int) -> Void)? = nil
   ) {
     self.template = template
     self.photos = photos
     self.composed = composed
     self.look = look
-    self.prop = prop
+    self.props = props
     self.mirrored = mirrored
     self.zoom = zoom
     self.onSlot = onSlot
@@ -106,7 +106,7 @@ struct Composite: View {
 
   @ViewBuilder private func slotPhoto(_ slot: Slot, scale: CGFloat) -> some View {
     if let photo = photos[slot.shot] {
-      CoveredPhoto(photo: photo, box: slot.extent, look: look, prop: prop, mirrored: mirrored)
+      CoveredPhoto(photo: photo, box: slot.extent, look: look, props: props, mirrored: mirrored)
         .background(Color.velvetEdge)
     } else {
       Color.velvetEdge.overlay { Text("\(slot.shot)").font(.display(24)).foregroundStyle(Color.ivoryFaint) }
@@ -165,12 +165,12 @@ struct CoveredPhoto: View {
   let photo: Photo
   let box: Extent
   var look = Look.unchanged
-  var prop = Prop.none
+  var props = PropsWorn.none
   var mirrored = false
 
   var body: some View {
     if case .shot(let shot) = photo, let frame = shot.frame {
-      FramedPhoto(shot: shot, frame: frame, crop: coverCrop(frame: frame, slot: box), look: look, prop: prop, mirrored: mirrored)
+      FramedPhoto(shot: shot, frame: frame, crop: coverCrop(frame: frame, slot: box), look: look, props: props, mirrored: mirrored)
     } else {
       BoothImage(path: photo.path, look: look, covers: true).mirrored(mirrored)
     }
@@ -186,13 +186,13 @@ struct FramedPhoto: View {
   let frame: Extent
   let crop: Crop
   var look = Look.unchanged
-  var prop = Prop.none
+  var props = PropsWorn.none
   var mirrored = false
 
   var body: some View {
     FrameLayer(crop: crop) {
       BoothImage(path: shot.url, look: look)
-      PropLayer(faces: (shot.faces ?? []).enumerated().map { ($0.offset, $0.element) }, prop: prop, look: look, frame: frame)
+      PropLayer(faces: (shot.faces ?? []).enumerated().map { ($0.offset, $0.element) }, props: props, shot: shot.shot, look: look, frame: frame)
     }
     .mirrored(mirrored)
   }
@@ -215,19 +215,22 @@ struct FrameLayer<Content: View>: View {
   }
 }
 
-/// One prop on each face, over a space that is the whole frame.
+/// Each face's prop, over a space that is the whole frame.
 struct PropLayer: View {
   let faces: [(id: Int, face: Face)]
-  let prop: String
+  let props: PropsWorn
+  /// Which photo this is: a mix is another one in each.
+  let shot: Int
   var look = Look.unchanged
   let frame: Extent
 
   var body: some View {
-    if let worn = Catalogue.shared.prop(prop), let art = Artwork.prop(prop, look: look) {
+    if props != .none {
       GeometryReader { space in
         let scale = space.size.width / frame.width
-        ForEach(faces, id: \.id) { _, face in
-          if let at = placeProp(worn, on: face, frame: frame) {
+        ForEach(Array(faces.enumerated()), id: \.element.id) { index, seen in
+          let id = props.wears(seen.face.seat, index: index, shot: shot)
+          if let worn = Catalogue.shared.prop(id), let art = Artwork.prop(id, look: look), let at = placeProp(worn, on: seen.face, frame: frame) {
             Image(uiImage: art)
               .resizable()
               .frame(width: at.width * scale, height: at.height * scale)

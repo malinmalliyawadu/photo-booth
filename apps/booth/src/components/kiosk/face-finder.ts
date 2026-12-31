@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import type { FaceDetector } from "@mediapipe/tasks-vision";
 import { facesFromDetections, trackFaces, type Face, type TrackedFace } from "@booth/core";
 
@@ -18,6 +18,8 @@ const MIN_CONFIDENCE = 0.5;
 /** How often the live preview looks again: smooth enough for a crown, light enough to leave the iPad cool. */
 const TRACK_EVERY_MS = 50;
 const RETRY_MS = 10_000;
+/** How long the faces followed on one screen are still the same guests on the next. */
+const REMEMBER_MS = 1000;
 
 /** Finds the faces in a picture: the camera's video, or a frame drawn on a canvas. */
 export interface FaceFinder {
@@ -127,6 +129,18 @@ function finderFor(detector: FaceDetector): FaceFinder {
 }
 
 /**
+ * One memory for every screen that follows faces, so the guests keep
+ * their seats, and so their props in a mix, from getting ready into the
+ * countdown and in the photo.
+ */
+const followed = { faces: [] as TrackedFace[], at: -Infinity, lastId: 0 };
+
+/** The guests the live preview is following, or was a moment ago; none when it is not running. */
+export function followedFaces(): readonly TrackedFace[] {
+  return performance.now() - followed.at < REMEMBER_MS ? followed.faces : [];
+}
+
+/**
  * The faces in the live preview, followed from frame to frame
  * (`trackFaces`), for drawing props on as the guests move. Runs only
  * while `enabled`, so the iPad is not detecting faces nobody sees.
@@ -137,13 +151,12 @@ export function useTrackedFaces(
   enabled: boolean,
 ): TrackedFace[] {
   const [tracked, setTracked] = useState<TrackedFace[]>([]);
-  const followed = useRef<TrackedFace[]>([]);
   useEffect(() => {
     if (!finder || !enabled) return;
     let frame = 0;
     let last = 0;
-    let id = 0;
-    const nextId = () => ++id;
+    let drawn = 0;
+    const nextId = () => ++followed.lastId;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       if (now - last < TRACK_EVERY_MS) return;
@@ -157,16 +170,17 @@ export function useTrackedFaces(
         console.warn("Face detection failed on the live preview", err);
         return;
       }
-      const next = trackFaces(followed.current, faces, now, nextId);
+      const next = trackFaces(followedFaces(), faces, now, nextId);
+      followed.faces = next;
+      followed.at = performance.now();
       // Nothing to draw before and after: no render.
-      if (next.length === 0 && followed.current.length === 0) return;
-      followed.current = next;
+      if (next.length === 0 && drawn === 0) return;
+      drawn = next.length;
       setTracked(next);
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
-      followed.current = [];
       setTracked([]);
     };
   }, [finder, video, enabled]);

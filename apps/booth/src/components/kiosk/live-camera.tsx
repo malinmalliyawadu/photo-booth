@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from "react";
-import type { PropId, Size } from "@booth/core";
+import type { Size, Wearing } from "@booth/core";
 import { MIRROR_TRANSFORM, PropLayer } from "@/components/composite";
 import { useTrackedFaces, type FaceFinder } from "./face-finder";
 
@@ -28,7 +28,7 @@ export function LiveCamera({
   frame: Size | null;
   onFrame: (frame: Size) => void;
   finder: FaceFinder | null;
-  prop: PropId;
+  prop: Wearing;
   look: string;
   /** Told how many faces are in the frame, for a screen that plans for them; the faces are tracked for it even with no props on. */
   onPeople?: (count: number) => void;
@@ -42,7 +42,7 @@ export function LiveCamera({
     <div className="relative h-full w-full" style={{ filter: look, transform: MIRROR_TRANSFORM }} data-testid="viewfinder-look">
       <LiveVideo stream={stream} videoRef={videoRef} onFrame={onFrame} />
       {frame && prop !== "none" && tracked.length > 0 && (
-        <PropLayer faces={tracked.map((t) => t.face)} keys={tracked.map((t) => t.id)} prop={prop} frame={frame} />
+        <PropLayer faces={tracked.map((t) => ({ ...t.face, seat: t.seat }))} keys={tracked.map((t) => t.id)} prop={prop} frame={frame} />
       )}
     </div>
   );

@@ -1,14 +1,19 @@
 /* eslint-disable @next/next/no-img-element */
 import {
+  NO_PROPS,
   coverCrop,
   cssFilter,
   placeProp,
+  propFor,
   propImageUrl,
+  wearing,
   type Crop,
   type Face,
   type FilterId,
   type PropId,
+  type PropsWorn,
   type Size,
+  type Wearing,
 } from "@booth/core";
 import type { ShotView, TemplateSummary } from "@booth/db";
 
@@ -52,7 +57,7 @@ export function Composite({
   photos,
   composed,
   filter = "colour",
-  prop = "none",
+  worn = NO_PROPS,
   mirrored = false,
   className = "",
   fit = false,
@@ -67,8 +72,8 @@ export function Composite({
   composed?: string | null;
   /** The look the guest picked; the overlay is never filtered. */
   filter?: FilterId;
-  /** What every face wears; drawn on photos that know their faces. */
-  prop?: PropId;
+  /** What the faces wear; drawn on photos that know their faces. */
+  worn?: PropsWorn;
   /** Flip the photos, the way the mirror showed the guest; the overlay stays. */
   mirrored?: boolean;
   className?: string;
@@ -95,7 +100,7 @@ export function Composite({
       {composed ? (
         <img src={composed} alt={template.name} className="absolute inset-0 h-full w-full" draggable={false} data-testid="composed" />
       ) : (
-        <BrowserDrawn template={template} photos={photos} look={look} prop={prop} mirrored={mirrored} />
+        <BrowserDrawn template={template} photos={photos} look={look} worn={worn} mirrored={mirrored} />
       )}
       {onSlot && <SlotButtons template={template} onSlot={onSlot} selected={selected} />}
     </div>
@@ -105,7 +110,8 @@ export function Composite({
       className={`${mat ? "mat" : "overflow-hidden"} ${className}`}
       style={{
         ...(fit ? { aspectRatio: `${outer}`, width: `min(100%, calc(100cqh * ${outer}))` } : {}),
-        ...(mat ? { padding: `${pad * 100}%` } : {}),
+        // A percentage padding is of the parent's width, which is not the print's when its height is what limits it.
+        ...(mat ? { padding: fit ? `calc(min(100cqw, 100cqh * ${outer}) * ${pad})` : `${pad * 100}%` } : {}),
       }}
     >
       {print}
@@ -163,13 +169,13 @@ function BrowserDrawn({
   template,
   photos,
   look,
-  prop,
+  worn,
   mirrored,
 }: {
   template: Pick<TemplateSummary, "width" | "height" | "slots" | "screenUrl" | "name">;
   photos: Record<number, Photo | undefined>;
   look: string;
-  prop: PropId;
+  worn: PropsWorn;
   mirrored: boolean;
 }) {
   const { width, height, slots } = template;
@@ -189,7 +195,7 @@ function BrowserDrawn({
             }}
           >
             {photo ? (
-              <CoveredPhoto photo={photo} box={slot} look={look} prop={prop} mirrored={mirrored} />
+              <CoveredPhoto photo={photo} box={slot} look={look} prop={wearing(worn, slot.shot)} mirrored={mirrored} />
             ) : (
               <div className="flex h-full w-full items-center justify-center">
                 <span className="display text-[1.4em] text-ivory-faint">{slot.shot}</span>
@@ -237,7 +243,7 @@ export function CoveredPhoto({
   /** The box's shape, in any unit. */
   box: Size;
   look: string;
-  prop: PropId;
+  prop: Wearing;
   mirrored: boolean;
 }) {
   const transform = mirrored ? MIRROR_TRANSFORM : undefined;
@@ -269,7 +275,7 @@ export function FramedPhoto({
   photo: { url: string; width: number; height: number; faces: readonly Face[] | null };
   crop: Crop;
   look: string;
-  prop: PropId;
+  prop: Wearing;
   mirrored: boolean;
 }) {
   return (
@@ -307,7 +313,7 @@ function propUrl(id: PropId): string | null {
 }
 
 /**
- * One prop on each face, laid over a box that is the frame (its parent
+ * Each face’s prop (`propFor`), laid over a box that is the frame (its parent
  * has the frame's aspect ratio and is positioned): each at `placeProp`'s
  * middle, size and turn, as percentages of the frame, so it lands where
  * the compositor puts it at any size. `keys` keeps a face's prop the
@@ -320,17 +326,17 @@ export function PropLayer({
   keys,
 }: {
   faces: readonly Face[];
-  prop: PropId;
+  prop: Wearing;
   frame: Size;
   keys?: readonly (string | number)[];
 }) {
-  const url = propUrl(prop);
-  if (!url) return null;
   return (
     <>
       {faces.map((face, i) => {
-        const p = placeProp(face, prop, frame);
-        if (!p) return null;
+        const id = propFor(prop, face, i);
+        const url = propUrl(id);
+        const p = placeProp(face, id, frame);
+        if (!url || !p) return null;
         return (
           <img
             key={keys?.[i] ?? i}

@@ -9,16 +9,17 @@ import {
   filterById,
   needsFilterChoice,
   needsPropChoice,
-  propById,
-  propChoices,
+  sameProps,
+  wearing,
   type Face,
   type FilterId,
   type PropId,
+  type PropsWorn,
 } from "@booth/core";
 import type { SessionView, ShotView, TemplateSummary } from "@booth/db";
 import { Grain, Spotlight } from "@/components/chrome";
 import { Composite, CoveredPhoto, FramedPhoto, sessionPhotos } from "@/components/composite";
-import { Choice, PropSwatch, PropTile, SWATCH, TILE } from "../choice";
+import { Choice, PropGrid, PropSwatch, mixLine, SWATCH, TILE, TILE_ZOOM } from "../choice";
 import { ConfirmTap, Spinner, StillThere } from "../guards";
 import type { Sounds } from "../sounds";
 import { FilmProgress, type Progress } from "../progress";
@@ -71,7 +72,7 @@ export function ReviewScreen({
   reveal: boolean;
   sounds: Sounds;
   onFilter: (id: FilterId) => void;
-  onProp: (id: PropId) => void;
+  onProp: (props: PropsWorn) => void;
   onMirror: (mirrored: boolean) => void;
   onAccept: () => void;
   /** Every photo again, or with `shot` just that one. */
@@ -90,9 +91,11 @@ export function ReviewScreen({
   const [chosen, setChosen] = useState<FilterId | null>(null);
   if (chosen !== null && chosen === session.filter) setChosen(null);
   const filter = chosen ?? session.filter;
-  const [worn, setWorn] = useState<PropId | null>(null);
-  if (worn !== null && worn === session.prop) setWorn(null);
-  const prop = worn ?? session.prop;
+  const [picking, setPicking] = useState<PropsWorn | null>(null);
+  if (picking !== null && sameProps(picking, session)) setPicking(null);
+  const worn = picking ?? session;
+  // What the first photo, which the swatches show, is in.
+  const prop = wearing(worn, 1);
   const [flipped, setFlipped] = useState<boolean | null>(null);
   if (flipped !== null && flipped === session.mirrored) setFlipped(null);
   const mirrored = flipped ?? session.mirrored;
@@ -123,7 +126,7 @@ export function ReviewScreen({
       template={template}
       photos={sessionPhotos(session.shots)}
       filter={filter}
-      prop={prop}
+      worn={worn}
       mirrored={mirrored}
       fit
       mat
@@ -139,7 +142,7 @@ export function ReviewScreen({
         data-testid="review"
         data-revealing
         data-filter={filter}
-        data-prop={prop}
+        data-prop={worn.prop}
         data-mirrored={mirrored}
         onPointerDown={() => endReveal(setRevealing)}
       >
@@ -155,7 +158,7 @@ export function ReviewScreen({
       className="relative flex h-dvh flex-col overflow-hidden px-12 pt-safe-8 pb-safe-8"
       data-testid="review"
       data-filter={filter}
-      data-prop={prop}
+      data-prop={worn.prop}
       data-mirrored={mirrored}
       data-picked={picked ?? undefined}
     >
@@ -226,22 +229,20 @@ export function ReviewScreen({
               </div>
             )}
             {askingProps && showing === "props" && (
-              <div role="radiogroup" aria-label="Props" data-testid="props-choices" className="grid grid-cols-7 gap-1 landscape:grid-cols-4">
-                {propChoices(props).map((id) => (
-                  <PropTile
-                    key={id}
-                    selected={prop === id}
-                    label={propById(id).name}
-                    testId={`prop-${id}`}
-                    onClick={() => {
-                      setWorn(id);
-                      onProp(id);
-                    }}
-                  >
-                    <FaceSwatch shot={sample} prop={id} look={look} />
-                  </PropTile>
-                ))}
-              </div>
+              <>
+                <PropGrid
+                  offered={props}
+                  shots={session.shotCount}
+                  worn={worn}
+                  testId="props-choices"
+                  onPick={(next) => {
+                    setPicking(next);
+                    onProp(next);
+                  }}
+                  swatch={(id) => <FaceSwatch shot={sample} prop={id} look={look} />}
+                />
+                {worn.prop === "mix" && <p className="px-3 pt-3 pb-1 text-lg text-ivory-soft">{mixLine(session.shotCount)}</p>}
+              </>
             )}
           </div>
           {asking && showMirror && <div className="hairline mx-4 mt-auto mb-2 shrink-0" aria-hidden />}
@@ -352,7 +353,7 @@ function FaceSwatch({ shot, prop, look }: { shot: ShotView | undefined; prop: Pr
   return (
     <FramedPhoto
       photo={{ ...shot, ...frame }}
-      crop={faceCrop(face, frame, TILE.width / TILE.height)}
+      crop={faceCrop(face, frame, TILE.width / TILE.height, TILE_ZOOM)}
       look={look}
       prop={prop}
       mirrored={false}

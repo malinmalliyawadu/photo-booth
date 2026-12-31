@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, Printer, Trash2, UploadCloud } from "lucide-react";
-import { filterById, propById } from "@booth/core";
+import { filterById, propsName } from "@booth/core";
 import type { SessionView, TemplateSummary } from "@booth/db";
 import { Composite, sessionPhotos } from "@/components/composite";
 import { post } from "@/components/use-snapshot";
@@ -48,7 +48,7 @@ function SessionRow({
       data-testid={`session-${s.id}`}
     >
       {template && s.shots.length > 0 ? (
-        <Composite template={template} photos={sessionPhotos(s.shots)} composed={s.thumbUrl} filter={s.filter} prop={s.prop} mirrored={s.mirrored} className="w-20 shrink-0 self-start rounded-sm" />
+        <Composite template={template} photos={sessionPhotos(s.shots)} composed={s.thumbUrl} filter={s.filter} worn={s} mirrored={s.mirrored} className="w-20 shrink-0 self-start rounded-sm" />
       ) : (
         <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-sm bg-velvet text-ivory-faint">
           <Camera className="h-5 w-5" />
@@ -68,7 +68,7 @@ function SessionRow({
             s.guestName ? `for ${s.guestName}` : s.tagged ? "a guest’s code, not named yet" : null,
             template?.name ?? "Unknown layout",
             s.filter !== "colour" ? filterById(s.filter).name.toLowerCase() : null,
-            s.prop !== "none" ? propById(s.prop).name.toLowerCase() : null,
+            s.prop !== "none" ? propsName(s.prop).toLowerCase() : null,
             s.mirrored ? "mirrored" : null,
             s.print ? PRINT_LABEL[s.print].toLowerCase() : null,
             s.printCount > 1 ? `${s.printCount} prints` : null,

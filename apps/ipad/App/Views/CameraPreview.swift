@@ -7,7 +7,7 @@ import SwiftUI
 struct CameraPreview: View {
   let slots: [Slot]
   let shot: Int
-  var prop = Prop.none
+  var props = PropsWorn.none
   var look = Look.unchanged
   /// Told how many faces there are, for a screen that plans for them.
   var onPeople: ((Int) -> Void)?
@@ -19,12 +19,12 @@ struct CameraPreview: View {
     let camera = model.camera
     let frame = ipad ? camera.frame : Extent(width: 3, height: 2)
     let crop = viewfinderCrop(frame: frame, slots: slots, shot: shot)
-    let follows = ipad && camera.isLive && (prop != Prop.none || onPeople != nil)
+    let follows = ipad && camera.isLive && (props != .none || onPeople != nil)
     ZStack {
         if ipad {
           LivePicture(hub: camera.hub, crop: crop, look: look)
-          if prop != Prop.none {
-            FrameLayer(crop: crop) { LiveProps(follower: model.follower, prop: prop, look: look, frame: frame) }.mirrored()
+          if props != .none {
+            FrameLayer(crop: crop) { LiveProps(follower: model.follower, props: props, shot: shot, look: look, frame: frame) }.mirrored()
           }
         } else {
           OtherCamera()
@@ -46,8 +46,8 @@ struct CameraPreview: View {
 /// change twenty times a second, and nothing around them does.
 private struct LiveProps: View {
   let follower: FaceFollower
-  let prop: String, look: Look, frame: Extent
-  var body: some View { PropLayer(faces: follower.faces.map { ($0.id, $0.face) }, prop: prop, look: look, frame: frame) }
+  let props: PropsWorn, shot: Int, look: Look, frame: Extent
+  var body: some View { PropLayer(faces: follower.faces.map { ($0.id, $0.seatedFace) }, props: props, shot: shot, look: look, frame: frame) }
 }
 
 private struct Headcount: View {

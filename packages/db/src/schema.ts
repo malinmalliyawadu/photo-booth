@@ -24,6 +24,7 @@ import {
   type FilterId,
   type Phase,
   type PrintStatus,
+  type PropChoice,
   type PropId,
   type Slot,
   type TextField,
@@ -121,8 +122,10 @@ export const sessions = pgTable(
       .references(() => templates.id),
     /** The look the guest picked, applied wherever the photos are drawn. */
     filter: text("filter").$type<FilterId>().notNull().default("colour"),
-    /** What every face in the photos wears, drawn wherever the photos are; the files never wear it. */
-    prop: text("prop").$type<PropId>().notNull().default("none"),
+    /** What the faces in the photos wear, drawn wherever the photos are; the files never wear it. */
+    prop: text("prop").$type<PropChoice>().notNull().default("none"),
+    /** For each photo, the props dealt to the guests in the order of their seats, when `prop` is "mix"; null otherwise. */
+    mix: jsonb("mix").$type<PropId[][]>(),
     /** Drawn flipped, the way the mirror showed the guest; the files are never flipped. */
     mirrored: boolean("mirrored").notNull().default(false),
     /** One idea per shot, shown over the viewfinder while counting down; null when the guests wanted none. Fixed from the start. */

@@ -67,7 +67,7 @@
         let layout = layouts[choice - 1]
         model.pick(layout)
         await rest(3)
-        await model.start(layout.id, prop: "crown", poses: planPoses(shots: layout.shotCount, people: 3).map(\.id))
+        await model.start(layout.id, props: PropsWorn("crown"), poses: planPoses(shots: layout.shotCount, people: 3).map(\.id))
         guard let review = await session(in: .review) else { return }
         await rest(5)
         for filter in ["mono", "vintage"] {

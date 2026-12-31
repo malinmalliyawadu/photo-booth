@@ -15,7 +15,7 @@ struct ReadyScreen: View {
   @Environment(KioskModel.self) private var model
   @Environment(\.screen) private var screen
   /// The first prop is on, so the guests see what this is the moment they arrive.
-  @State private var prop: String
+  @State private var worn: PropsWorn
   /// Off to start with: a group that knows what to do should not wait out the reading time.
   @State private var ideas = false
   @State private var plan: [Pose]
@@ -28,7 +28,7 @@ struct ReadyScreen: View {
     self.template = template
     offers = KioskState.Offers(snapshot)
     choices = offers.props.isEmpty ? [] : propChoices(offers.props)
-    _prop = State(initialValue: (choices.count > 1 ? choices[1] : choices.first)?.id ?? Prop.none)
+    _worn = State(initialValue: choices.count > 1 ? PropsWorn(choices[1].id) : .none)
     _plan = State(initialValue: planPoses(shots: template.shotCount, people: nil))
   }
 
@@ -56,7 +56,7 @@ struct ReadyScreen: View {
 
   private var viewfinder: some View {
     VStack(spacing: 16) {
-      CameraPreview(slots: template.slots, shot: 1, prop: prop, onPeople: offers.poseIdeas ? { saw($0) } : nil)
+      CameraPreview(slots: template.slots, shot: 1, props: worn, onPeople: offers.poseIdeas ? { saw($0) } : nil)
         .clipShape(.rect(cornerRadius: Panel.radius))
         .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
         .carried(.viewfinder)
@@ -71,12 +71,12 @@ struct ReadyScreen: View {
 
   private var props: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("Everyone in the photo wears them. You can change them after.")
+      Text(worn.isMix ? mixLine(shots: template.shotCount) : "Everyone in the photo wears them. You can change them after.")
         .font(.title3).foregroundStyle(Color.ivorySoft)
         .padding(.horizontal, 8).padding(.top, 8)
         .fixedSize(horizontal: false, vertical: true)
       ScrollView {
-        PropGrid(choices: choices, chosen: prop, onPick: { prop = $0 }) { PropSwatch(prop: $0.id) }
+        PropGrid(choices: choices, shots: template.shotCount, worn: worn, onPick: { worn = $0 }) { PropSwatch(prop: $0.id) }
       }
       .scrollBounceBehavior(.basedOnSize)
       .fixedSize(horizontal: false, vertical: screen.isPortrait)
@@ -157,7 +157,7 @@ struct ReadyScreen: View {
       Spacer(minLength: 0)
       Button {
         Task {
-          await model.start(template.id, prop: choices.isEmpty ? nil : prop, poses: offers.poseIdeas && ideas ? plan.map(\.id) : nil, guest: tag.forSession)
+          await model.start(template.id, props: choices.isEmpty ? nil : worn, poses: offers.poseIdeas && ideas ? plan.map(\.id) : nil, guest: tag.forSession)
         }
       } label: {
         PendingLabel(title: "Start the countdown", icon: "camera.fill", pending: model.busy)

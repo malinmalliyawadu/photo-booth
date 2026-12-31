@@ -111,6 +111,66 @@ test("the guests try props on live, pose in them, change them on the review, and
   expect(bottom / withProps.height).toBeLessThan(0.6);
 });
 
+test("a mix gives each guest a prop of their own, another in every photo, and prints what they posed in", async ({ page, request }) => {
+  const layout = (await snapshot(request)).templates.find((t) => t.active && t.shotCount === 3 && t.slots.length === 3)!;
+  await page.goto("/");
+  await page.getByTestId("attract").click();
+  await page.getByTestId(`layout-${layout.id}`).click();
+  const ready = page.getByTestId("ready");
+  await page.getByTestId("prop-mix").click();
+  await expect(ready).toHaveAttribute("data-prop", "mix");
+  await expect(ready.getByTestId("prop")).toHaveCount(CREW_FACES, { timeout: 20_000 });
+  const worn = (scope: import("@playwright/test").Locator) => scope.getByTestId("prop").evaluateAll((all) => all.map((e) => (e as HTMLImageElement).src));
+  // Seven guests, eighteen props: no two alike. Tapped again, they are dealt again.
+  const first = await worn(ready);
+  expect(new Set(first).size).toBe(CREW_FACES);
+  await page.getByTestId("prop-mix").click();
+  await expect.poll(() => worn(ready)).not.toEqual(first);
+  const posedIn = await worn(ready);
+
+  await page.getByTestId("start").click();
+  await expect(page.getByTestId("review")).toBeVisible({ timeout: 40_000 });
+  const session = (await snapshot(request)).session!;
+  expect(session.prop).toBe("mix");
+  expect(session.mix).toHaveLength(3);
+  for (const deal of session.mix!) expect([...deal].sort()).toEqual([...ALL_PROPS].sort());
+  // Everybody keeps their seat, so the photos can be told apart guest by guest.
+  for (const shot of session.shots) expect(shot.faces!.map((f) => f.seat)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  const print = page.getByTestId("review").locator(".mat");
+  await expect(print.getByTestId("prop")).toHaveCount(3 * CREW_FACES);
+  const all = await worn(print);
+  const photos = [0, 1, 2].map((n) => all.slice(n * CREW_FACES, (n + 1) * CREW_FACES));
+  expect(photos[0]).toEqual(posedIn);
+  for (let guest = 0; guest < CREW_FACES; guest++) expect(new Set(photos.map((p) => p[guest])).size).toBe(3);
+
+  // Dealt again on the review, then one for everybody and back.
+  await page.getByTestId("tab-props").click();
+  await page.getByTestId("prop-mix").click();
+  await expect.poll(async () => (await snapshot(request)).session?.mix).not.toEqual(session.mix);
+  await page.getByTestId("prop-veil").click();
+  await expect.poll(async () => (await snapshot(request)).session).toMatchObject({ prop: "veil", mix: null });
+  await page.getByTestId("prop-mix").click();
+  await expect.poll(async () => (await snapshot(request)).session?.prop).toBe("mix");
+  await page.getByTestId("accept").click();
+  await expect(page.getByTestId("deliver")).toBeVisible();
+  expect((await snapshot(request)).session!.webUrl).toBeTruthy();
+});
+
+test("a mix is only of what the booth offers, for every photo, and needs two", async ({ page, request }) => {
+  const layout = await bigShot(request);
+  await request.patch("/api/admin/booth", { data: { props: ["crown", "shades"] } });
+  for (const mix of [undefined, [["crown"]], [["crown", "crown"]], [["crown", "veil"]], [["crown", "shades"], ["shades", "crown"]]]) {
+    const refused = await request.post("/api/sessions", { data: { templateId: layout.id, prop: "mix", mix } });
+    expect(refused.status(), JSON.stringify(mix)).toBe(400);
+  }
+  await request.patch("/api/admin/booth", { data: { props: ["crown"] } });
+  await page.goto("/");
+  await page.getByTestId("attract").click();
+  await page.getByTestId(`layout-${layout.id}`).click();
+  await expect(page.getByTestId("prop-crown")).toBeVisible();
+  await expect(page.getByTestId("prop-mix")).toHaveCount(0);
+});
+
 test("a prop the booth does not offer is refused, before posing and on the review", async ({ page, request }) => {
   const layout = await bigShot(request);
   // Stored tidy: catalogue order, no duplicates, and "no props" is always a choice, never a setting.

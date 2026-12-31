@@ -1,7 +1,14 @@
 import BoothKit
+import CoreImage
 import ImageIO
 import Vision
 import os
+
+/// A photo's faces for the props, and what they say of it as one frame of a burst.
+nonisolated struct SeenPhoto: Sendable {
+  var faces: [Face]
+  var frame: BurstFrame
+}
 
 /// Finds the faces for the props, live and in each photo taken, with
 /// Apple's Vision. It finds a face from about 4% of the frame's width up,
@@ -12,19 +19,56 @@ nonisolated enum FaceFinder {
 
   /// The faces in a live frame; nil when Vision fails, which costs the props and nothing else.
   @concurrent static func faces(in frame: CameraFrame) async -> [Face]? {
-    find(VNImageRequestHandler(cvPixelBuffer: frame.buffer, orientation: .up))
+    find(VNImageRequestHandler(cvPixelBuffer: frame.buffer, orientation: .up)).map { chosenFaces($0.map(face)) }
   }
 
-  /// The faces in a photo, as fractions of it the right way up.
-  @concurrent static func faces(inJPEG data: Data) async -> [Face]? {
+  /// The faces in a photo, as fractions of it the right way up, and how they came out.
+  @concurrent static func look(atJPEG data: Data) async -> SeenPhoto? {
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1600,
     ]
     guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-    return find(VNImageRequestHandler(cgImage: image, orientation: .up))
+    let handler = VNImageRequestHandler(cgImage: image, orientation: .up)
+    guard let seen = find(handler) else { return nil }
+    let size = CGSize(width: image.width, height: image.height)
+    return SeenPhoto(
+      faces: chosenFaces(seen.map(face)),
+      frame: BurstFrame(guests: seen.map { .init(box: box($0), eyes: openness($0, in: size)) }, quality: quality(handler, seen)))
   }
 
-  private static func find(_ handler: VNImageRequestHandler) -> [Face]? {
+  /// Loads what a burst is judged with, which takes seconds the evening's first guests would spend holding still.
+  @concurrent static func warmUp() async {
+    let blank = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 256, height: 256))
+    let handler = VNImageRequestHandler(ciImage: blank)
+    _ = find(handler)
+    _ = quality(handler, [VNFaceObservation(boundingBox: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))])
+  }
+
+  /// How open a face's eyes are, the two averaged so a wink is not a blink.
+  private static func openness(_ seen: VNFaceObservation, in size: CGSize) -> Double? {
+    #if targetEnvironment(simulator)
+      return nil  // Its landmarks are nonsense; see `face`.
+    #else
+      let eyes = [seen.landmarks?.leftEye, seen.landmarks?.rightEye].compactMap { eye in
+        eye.flatMap { eyeOpenness($0.pointsInImage(imageSize: size).map { FacePoint(x: $0.x, y: $0.y) }) }
+      }
+      return eyes.isEmpty ? nil : eyes.reduce(0, +) / Double(eyes.count)
+    #endif
+  }
+
+  /// Vision's own mark for how well the faces were captured, made for
+  /// comparing photos of the same people; nil when it has none.
+  private static func quality(_ handler: VNImageRequestHandler, _ seen: [VNFaceObservation]) -> Double? {
+    guard !seen.isEmpty else { return nil }
+    let request = VNDetectFaceCaptureQualityRequest()
+    request.inputFaceObservations = seen
+    useProcessorInSimulator(request)
+    try? handler.perform([request])
+    let marks = (request.results ?? []).compactMap(\.faceCaptureQuality).map(Double.init)
+    return marks.isEmpty ? nil : marks.reduce(0, +) / Double(marks.count)
+  }
+
+  private static func find(_ handler: VNImageRequestHandler) -> [VNFaceObservation]? {
     let request = VNDetectFaceLandmarksRequest()
     useProcessorInSimulator(request)
     do {
@@ -33,11 +77,16 @@ nonisolated enum FaceFinder {
       log.error("Looking for faces failed: \(error.localizedDescription, privacy: .public)")
       return nil
     }
-    return chosenFaces((request.results ?? []).map(face))
+    return request.results ?? []
   }
 
-  /// Vision measures from the bottom left, the booth from the top left. A
-  /// point Vision has no answer for, or puts outside the face, is where it
+  /// Vision measures from the bottom left, the booth from the top left.
+  private static func box(_ seen: VNFaceObservation) -> Crop {
+    let b = seen.boundingBox
+    return Crop(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height)
+  }
+
+  /// A point Vision has no answer for, or puts outside the face, is where it
   /// sits on most faces, so everyone found gets their crown.
   private static func face(_ seen: VNFaceObservation) -> Face {
     let b = seen.boundingBox
@@ -56,7 +105,7 @@ nonisolated enum FaceFinder {
       let marks = seen.landmarks
     #endif
     return Face(
-      box: Crop(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height),
+      box: box(seen),
       eyes: (middle(marks?.leftPupil, marks?.leftEye, typically: FacePoint(x: 0.3, y: 0.42)), middle(marks?.rightPupil, marks?.rightEye, typically: FacePoint(x: 0.7, y: 0.42))),
       nose: middle(marks?.nose, marks?.noseCrest, typically: FacePoint(x: 0.5, y: 0.6)),
       mouth: middle(marks?.outerLips, typically: FacePoint(x: 0.5, y: 0.79)),
@@ -95,11 +144,17 @@ final class FaceFollower {
   @ObservationIgnored private var tracker = FaceTracker()
   @ObservationIgnored private var at = 0.0
 
+  /// Whether the faces followed are still the guests in front of the camera.
+  private var isFresh: Bool { ProcessInfo.processInfo.systemUptime - at < 1 }
+
+  /// A photo's faces in the seats of the guests followed there, so a mix of props prints as it was posed in.
+  func seated(_ found: [Face]) -> [Face] { (isFresh ? tracker : FaceTracker()).seated(found) }
+
   /// Follows until cancelled, about twenty times a second or as fast as Vision goes.
   func follow(_ hub: FrameHub) async {
     var seen = -1
     // One follower for every screen, so a prop stays on as the viewfinder grows from one to the next. Faces from a while ago do not.
-    if ProcessInfo.processInfo.systemUptime - at > 1 { stop() }
+    if !isFresh { stop() }
     while !Task.isCancelled {
       if let frame = hub.current, frame.number != seen {
         seen = frame.number

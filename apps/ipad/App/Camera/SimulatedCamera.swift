@@ -60,8 +60,11 @@
       return buffer
     }
 
-    func photo() async throws -> Data {
+    func settle() async {}
+
+    func photo(exposed: @escaping @Sendable () -> Void) async throws -> Data {
       try await Task.sleep(for: .milliseconds(120))
+      exposed()
       guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB), let jpeg = context.jpegRepresentation(of: still, colorSpace: sRGB) else {
         throw CameraFailure("could not encode the photo")
       }

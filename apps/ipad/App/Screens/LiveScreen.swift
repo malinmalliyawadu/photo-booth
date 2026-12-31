@@ -20,7 +20,7 @@ struct LiveScreen: View {
 
   var body: some View {
     ZStack {
-      CameraPreview(slots: template.slots, shot: session.shot, prop: session.prop, look: look).carried(.viewfinder).ignoresSafeArea()
+      CameraPreview(slots: template.slots, shot: session.shot, props: session.props, look: look).carried(.viewfinder).ignoresSafeArea()
       LinearGradient(
         stops: [.init(color: .velvet.opacity(0.6), location: 0), .init(color: .clear, location: 0.28), .init(color: .clear, location: 0.62), .init(color: .velvet.opacity(0.8), location: 1)],
         startPoint: .top, endPoint: .bottom
@@ -147,7 +147,7 @@ struct LiveScreen: View {
         ForEach(1...max(1, session.shotCount), id: \.self) { n in
           // The photo being redone shows as the one to take, not the old frame.
           if let photo = photos[n], !(session.redo && n == session.shot) {
-            CoveredPhoto(photo: photo, box: Extent(width: 4, height: 3), look: look, prop: session.prop, mirrored: session.mirrored)
+            CoveredPhoto(photo: photo, box: Extent(width: 4, height: 3), look: look, props: session.props, mirrored: session.mirrored)
               .padding(4)
               .background(Color.ivory)
               .frame(width: 128, height: 96)

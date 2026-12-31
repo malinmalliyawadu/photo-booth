@@ -79,13 +79,17 @@ export const FLOWERS = (() => {
   };
   const f = (v: number) => v.toFixed(1);
 
-  const leaves = [0.02, 0.11, 0.21, 0.31, 0.4, 0.5, 0.6, 0.69, 0.79, 0.89, 0.98]
-    .map((t, i) => {
+  // The right half's leaves are the left's flipped, so none hangs off the edge.
+  const leaves = [0.02, 0.11, 0.21, 0.31, 0.4]
+    .flatMap((t, i) => {
       const p = at(t);
       const a = slope(t) + (i % 2 ? 42 : -42);
-      return `<g transform="translate(${f(p.x)} ${f(p.y)}) rotate(${f(a)})">
-        <ellipse cx="18" cy="0" rx="20" ry="9" fill="url(#leaf)" stroke="#263d20" stroke-width="2.5"/>
-        <path d="M4 0 L32 0" stroke="#263d20" stroke-width="2" opacity=".7"/></g>`;
+      return [`translate(${f(p.x)} ${f(p.y)}) rotate(${f(a)})`, `translate(${f(W - p.x)} ${f(p.y)}) scale(-1 1) rotate(${f(a)})`];
+    })
+    .map((place) => {
+      return `<g transform="${place}">
+        <ellipse cx="25" cy="0" rx="21" ry="10" fill="url(#leaf)" stroke="#263d20" stroke-width="2.5"/>
+        <path d="M8 0 L40 0" stroke="#263d20" stroke-width="2" opacity=".7"/></g>`;
     })
     .join("");
 
@@ -190,22 +194,26 @@ export const HEARTS = (() => {
   );
 })();
 
-/** Round gold-wire spectacles. */
-export const SPECS = art(
-  260,
-  100,
-  `<defs>${GOLD}
-    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fff4c9"/><stop offset=".5" stop-color="#d4a955"/><stop offset="1" stop-color="#8b5f22"/>
-    </linearGradient>
-  </defs>
-  <path d="M6 40 L28 46 M254 40 L232 46" stroke="url(#rim)" stroke-width="6" stroke-linecap="round"/>
-  <path d="M118 48 Q130 34 142 48" fill="none" stroke="url(#rim)" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="74" cy="52" r="44" fill="#fff8e8" fill-opacity=".14" stroke="url(#rim)" stroke-width="7"/>
-  <circle cx="186" cy="52" r="44" fill="#fff8e8" fill-opacity=".14" stroke="url(#rim)" stroke-width="7"/>
-  <path d="M46 30 Q58 18 76 18" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
-  <path d="M158 30 Q170 18 188 18" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".45"/>`,
-);
+/** Round gold spectacles, their rims edged dark so they read on a small face. */
+export const SPECS = (() => {
+  const wire = "M6 40 L30 46 M254 40 L230 46 M116 48 Q130 32 144 48";
+  const lens = (x: number) => `<circle cx="${x}" cy="52" r="41" fill="#fff8e8" fill-opacity=".14"/>
+    <circle cx="${x}" cy="52" r="41" fill="none" stroke="${GOLD_EDGE}" stroke-width="13"/>
+    <circle cx="${x}" cy="52" r="41" fill="none" stroke="url(#rim)" stroke-width="8.5"/>
+    <path d="M${x - 24} 33 Q${x - 14} 24 ${x + 2} 24" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".5"/>`;
+  return art(
+    260,
+    104,
+    `<defs>
+      <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff4c9"/><stop offset=".5" stop-color="#e0b560"/><stop offset="1" stop-color="#a87428"/>
+      </linearGradient>
+    </defs>
+    <path d="${wire}" fill="none" stroke="${GOLD_EDGE}" stroke-width="12" stroke-linecap="round"/>
+    <path d="${wire}" fill="none" stroke="#e0b560" stroke-width="7.5" stroke-linecap="round"/>
+    ${lens(72)}${lens(188)}`,
+  );
+})();
 
 /** A curled handlebar moustache, drawn as its right half and that half flipped. */
 export const MOUSTACHE = art(
@@ -372,3 +380,150 @@ export const MASK = art(
   <path d="M60 28 Q40 42 44 66 M240 28 Q260 42 256 66" fill="none" stroke="url(#gold)" stroke-width="3" stroke-linecap="round" opacity=".7"/>
   <circle cx="150" cy="38" r="8" fill="url(#pearl)" stroke="${GOLD_EDGE}" stroke-width="2"/>`,
 );
+
+/** Dark sunglasses with a thick frame and a sweep of light over each lens. */
+export const SHADES = (() => {
+  const lens = "M20 20 Q70 10 116 20 Q122 22 120 34 Q116 84 76 88 Q34 90 24 50 Q18 24 20 20 Z";
+  const half = `<path d="${lens}" fill="url(#dark)" stroke="#08060a" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M20 17 Q70 7 114 17" fill="none" stroke="#5d5066" stroke-width="3" stroke-linecap="round"/>
+    <path d="M44 26 L68 24 L48 66 Q38 56 36 42 Z" fill="#ffffff" opacity=".26"/>
+    <path d="M78 24 L86 24 L62 76 L56 73 Z" fill="#ffffff" opacity=".18"/>`;
+  return art(
+    270,
+    102,
+    `<defs><linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17121b"/><stop offset="1" stop-color="#54465f"/>
+    </linearGradient></defs>
+    <path d="M8 26 L22 28 M262 26 L248 28" stroke="#08060a" stroke-width="12" stroke-linecap="round"/>
+    <path d="M118 30 Q135 20 152 30" fill="none" stroke="#08060a" stroke-width="11"/>
+    ${half}<g transform="matrix(-1 0 0 1 270 0)">${half}</g>`,
+  );
+})();
+
+/** Velvet cat ears on a headband, blush inside and edged in gold. */
+export const CAT_EARS = (() => {
+  const ear = `<path d="M34 118 Q22 50 36 14 Q40 6 48 12 Q88 42 108 78 Z" fill="url(#velvet)" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M47 96 Q40 58 46 34 Q72 56 86 76 Z" fill="url(#inner)" stroke="#8f3f55" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M52 86 Q48 66 51 52" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".45"/>`;
+  return art(
+    280,
+    150,
+    `<defs>${GOLD}
+      <linearGradient id="velvet" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a3956"/><stop offset="1" stop-color="#17101c"/>
+      </linearGradient>
+      <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f9c3ce"/><stop offset="1" stop-color="#d8748c"/>
+      </linearGradient>
+    </defs>
+    ${ear}<g transform="matrix(-1 0 0 1 280 0)">${ear}</g>
+    <path d="M22 140 Q60 72 140 72 Q220 72 258 140" fill="none" stroke="#0b070e" stroke-width="16" stroke-linecap="round"/>
+    <path d="M22 140 Q60 72 140 72 Q220 72 258 140" fill="none" stroke="#3b2d44" stroke-width="10" stroke-linecap="round"/>
+    <path d="M70 91 Q102 70 140 70 Q178 70 210 91" fill="none" stroke="#7a6688" stroke-width="3" stroke-linecap="round"/>`,
+  );
+})();
+
+/** A tan cowboy hat, its brim curled up at the sides, with a dark band and a gold star. */
+export const COWBOY_HAT = (() => {
+  const star = Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 ? 6.5 : 15;
+    const a = ((-90 + 36 * i) * Math.PI) / 180;
+    return `${(160 + r * Math.cos(a)).toFixed(1)} ${(122 + r * Math.sin(a)).toFixed(1)}`;
+  }).join(" L");
+  return art(
+    320,
+    190,
+    `<defs>${GOLD}
+      <linearGradient id="felt" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#8a5a30"/><stop offset=".35" stop-color="#d19a5f"/><stop offset=".6" stop-color="#b57b43"/><stop offset="1" stop-color="#744822"/>
+      </linearGradient>
+      <linearGradient id="brim" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d9a468"/><stop offset="1" stop-color="#85542a"/>
+      </linearGradient>
+    </defs>
+    <path d="M84 146 Q84 62 106 28 Q118 8 140 20 Q160 32 180 20 Q202 8 214 28 Q236 62 236 146 Z" fill="url(#felt)" stroke="#4a2c12" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M160 30 Q154 56 160 84" fill="none" stroke="#6b421e" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+    <path d="M118 34 Q108 56 105 84" fill="none" stroke="#f3cf9d" stroke-width="5" stroke-linecap="round" opacity=".5"/>
+    <path d="M85 108 Q160 128 235 108 L237 142 Q160 160 83 142 Z" fill="#3a1f14" stroke="#1f0e07" stroke-width="3"/>
+    <path d="M10 92 Q4 82 16 82 Q50 134 160 138 Q270 134 304 82 Q316 82 310 92 Q286 182 160 182 Q34 182 10 92 Z" fill="url(#brim)" stroke="#4a2c12" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M22 100 Q56 150 160 154 Q264 150 298 100" fill="none" stroke="#f3cf9d" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+    <path d="M${star} Z" fill="url(#gold)" stroke="${GOLD_EDGE}" stroke-width="2.5" stroke-linejoin="round"/>`,
+  );
+})();
+
+/** A big chestnut beard and its moustache, open at the mouth so the smile is the guest's own. */
+export const BEARD = (() => {
+  const strand = (d: string) => `<path d="${d}"/>`;
+  const strands = ["M52 84 Q58 142 86 184", "M80 122 Q92 168 112 206", "M112 148 Q118 184 130 218", "M44 60 Q42 96 54 126"].map(strand).join("");
+  const half = `<path d="M130 54 Q152 38 178 52 Q196 62 204 80 Q180 84 160 78 Q142 72 130 74 Z" fill="url(#tache)" stroke="#2c1408" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M140 60 Q162 52 184 66" fill="none" stroke="#c98d5a" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
+  return art(
+    260,
+    240,
+    `<defs>
+      <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#6d3c1d"/><stop offset=".45" stop-color="#925327"/><stop offset="1" stop-color="#56290f"/>
+      </linearGradient>
+      <linearGradient id="tache" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#a3622f"/><stop offset="1" stop-color="#5c2d12"/>
+      </linearGradient>
+    </defs>
+    <path fill-rule="evenodd" fill="url(#beard)" stroke="#2c1408" stroke-width="4" stroke-linejoin="round"
+      d="M16 10 Q30 8 34 26 Q42 62 72 66 Q100 50 130 56 Q160 50 188 66 Q218 62 226 26 Q230 8 244 10 Q254 70 240 116 Q236 146 218 158 Q214 184 192 192 Q182 214 160 214 Q146 234 130 232 Q114 234 100 214 Q78 214 68 192 Q46 184 42 158 Q24 146 20 116 Q6 70 16 10 Z
+         M84 90 Q104 78 130 80 Q156 78 176 90 Q160 118 130 118 Q100 118 84 90 Z"/>
+    <g fill="none" stroke="#c98d5a" stroke-width="4" stroke-linecap="round" opacity=".5">${strands}<g transform="matrix(-1 0 0 1 260 0)">${strands}</g></g>
+    ${half}<g transform="matrix(-1 0 0 1 260 0)">${half}</g>`,
+  );
+})();
+
+/** Glossy red lips, in a kiss that is almost a smile. */
+export const LIPS = art(
+  220,
+  120,
+  `<defs>
+    <linearGradient id="upper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e0274f"/><stop offset="1" stop-color="#93092e"/>
+    </linearGradient>
+    <linearGradient id="lower" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b80f3a"/><stop offset=".5" stop-color="#ee3b62"/><stop offset="1" stop-color="#a30c34"/>
+    </linearGradient>
+  </defs>
+  <path d="M8 48 Q58 62 110 58 Q162 62 212 48 Q178 114 110 114 Q42 114 8 48 Z" fill="url(#lower)" stroke="#5c0419" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M8 48 Q50 10 84 8 Q100 8 110 20 Q120 8 136 8 Q170 10 212 48 Q160 70 110 62 Q60 70 8 48 Z" fill="url(#upper)" stroke="#5c0419" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M62 28 Q74 20 88 21 M136 21 Q148 21 158 28" fill="none" stroke="#ffb9c8" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  <path d="M74 86 Q92 94 112 93" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity=".6"/>`,
+);
+
+/** A bride's veil: tulle falling either side of the face from a comb of pearls and ivory roses. */
+export const VEIL = (() => {
+  const side = `<path d="M160 34 C96 34 52 82 42 164 C34 236 26 300 10 372 Q28 388 44 374 Q60 390 78 376 Q92 388 104 374 C92 316 74 262 76 200 C78 142 104 96 160 88 Z"
+      fill="url(#tulle)"/>
+    <path d="M160 34 C96 34 52 82 42 164 C34 236 26 300 10 372 M104 374 C92 316 74 262 76 200 C78 142 104 96 160 88" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="3"/>
+    <g fill="none" stroke="#ffffff" stroke-linecap="round">
+      <path d="M120 60 C74 94 62 148 58 214 C54 276 46 326 38 366" stroke-width="5" opacity=".5"/>
+      <path d="M132 76 C88 110 68 156 68 210 C68 268 74 322 82 364" stroke-width="4" opacity=".45"/>
+      <path d="M102 54 C62 92 50 150 44 210 C38 268 30 320 22 362" stroke-width="3" opacity=".4"/>
+    </g>
+    <path d="M10 372 Q28 388 44 374 Q60 390 78 376 Q92 388 104 374" fill="none" stroke="#a89a8c" stroke-width="2.5" opacity=".8"/>`;
+  const rose = (x: number, y: number, r: number) => `<g transform="translate(${x} ${y})">
+      ${[0, 1, 2, 3, 4]
+        .map((i) => {
+          const a = ((-90 + 72 * i) * Math.PI) / 180;
+          return `<circle cx="${(0.5 * r * Math.cos(a)).toFixed(1)}" cy="${(0.5 * r * Math.sin(a)).toFixed(1)}" r="${(0.56 * r).toFixed(1)}" fill="url(#petal)" stroke="#a98753" stroke-width="1.8"/>`;
+        })
+        .join("")}
+      <circle r="${(0.42 * r).toFixed(1)}" fill="#fffdf6" stroke="#a98753" stroke-width="1.8"/></g>`;
+  return art(
+    320,
+    400,
+    `<defs>${PEARL}
+      <linearGradient id="tulle" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".78"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".5"/><stop offset="1" stop-color="#ffffff" stop-opacity=".62"/>
+      </linearGradient>
+      <radialGradient id="petal" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fffdf6"/><stop offset=".6" stop-color="#f6ead3"/><stop offset="1" stop-color="#d9bf93"/></radialGradient>
+    </defs>
+    ${side}<g transform="matrix(-1 0 0 1 320 0)">${side}</g>
+    ${rose(112, 56, 16)}${rose(208, 56, 16)}${rose(134, 42, 20)}${rose(186, 42, 20)}${rose(160, 36, 25)}
+    ${[88, 232].map((x) => `<circle cx="${x}" cy="72" r="7" fill="url(#pearl)" stroke="#8d7a62" stroke-width="1.6"/>`).join("")}`,
+  );
+})();

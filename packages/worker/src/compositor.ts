@@ -15,7 +15,7 @@
  */
 import { access } from "node:fs/promises";
 import sharp from "sharp";
-import { PRINT_DPI, applyLook, placePhotos, planOutputs, type Size } from "@booth/core";
+import { PRINT_DPI, applyLook, placePhotos, planOutputs, wearing, type Size } from "@booth/core";
 import {
   ensureDir,
   getSession,
@@ -66,7 +66,7 @@ export async function composeSession(id: string): Promise<Composed> {
   for (const { shot, path, faces } of await listShots(id)) {
     if (shot > session.shotCount) continue;
     const frame = await decode(resolveData(path), shot);
-    if (faces?.length) frame.data = await drawProps(frame.data, frame.size, faces, session.prop);
+    if (faces?.length) frame.data = await drawProps(frame.data, frame.size, faces, wearing(session, shot));
     frames.set(shot, frame);
   }
   const placements = placePhotos(template, new Map([...frames].map(([shot, f]) => [shot, f.size])));
