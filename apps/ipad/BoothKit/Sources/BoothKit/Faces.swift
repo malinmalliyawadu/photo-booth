@@ -8,6 +8,16 @@ public struct FacePoint: Codable, Hashable, Sendable {
   }
 }
 
+/// A head, hair and all, in widths of its own face: how wide it is at the
+/// hairline, and how far its top is above the eyes.
+public struct Head: Codable, Hashable, Sendable {
+  public var width, top: Double
+  public init(width: Double, top: Double) {
+    self.width = width
+    self.top = top
+  }
+}
+
 /// A face in a photo, every position a fraction of the camera's own
 /// unmirrored frame from its top left. The same shape the booth stores
 /// (`packages/core/src/faces.ts`), so the print's props land on it.
@@ -22,6 +32,8 @@ public struct Face: Codable, Hashable, Sendable {
   /// Which guest this is, as the live picture followed them: a mix of props
   /// goes by it, so a guest poses and prints in the same one.
   public var seat: Int?
+  /// What hats are sized by (`measureHead`); nil where the guest's outline does not say.
+  public var head: Head?
 
   public init(box: Crop, eyes: (FacePoint, FacePoint), nose: FacePoint, mouth: FacePoint, score: Double) {
     self.box = box
@@ -39,6 +51,7 @@ public struct Face: Codable, Hashable, Sendable {
     mouth = try c.decode(FacePoint.self, forKey: .mouth)
     score = try c.decode(Double.self, forKey: .score)
     seat = try c.decodeIfPresent(Int.self, forKey: .seat)
+    head = try c.decodeIfPresent(Head.self, forKey: .head)
     guard eyes.count == 2 else {
       throw DecodingError.dataCorruptedError(forKey: .eyes, in: c, debugDescription: "a face has two eyes")
     }
@@ -46,7 +59,9 @@ public struct Face: Codable, Hashable, Sendable {
 
   var eyeMiddle: FacePoint { FacePoint(x: (eyes[0].x + eyes[1].x) / 2, y: (eyes[0].y + eyes[1].y) / 2) }
 
-  /// The face `alpha` of the way from this one to another.
+  /// The face `alpha` of the way from this one to another. The head, which
+  /// only seems to change, settles at its own slow pace, and outlasts a
+  /// frame it was not measured in.
   func blended(to: Face, alpha: Double) -> Face {
     func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * alpha }
     func mix(_ a: FacePoint, _ b: FacePoint) -> FacePoint { FacePoint(x: mix(a.x, b.x), y: mix(a.y, b.y)) }
@@ -55,6 +70,11 @@ public struct Face: Codable, Hashable, Sendable {
     face.eyes = [mix(eyes[0], to.eyes[0]), mix(eyes[1], to.eyes[1])]
     face.nose = mix(nose, to.nose)
     face.mouth = mix(mouth, to.mouth)
+    face.head = to.head.map { new in
+      let rule = Catalogue.shared.head
+      let was = head ?? rule.typical
+      return Head(width: was.width + (new.width - was.width) * rule.settle, top: was.top + (new.top - was.top) * rule.settle)
+    } ?? head
     return face
   }
 }
@@ -78,6 +98,7 @@ public func facesHeader(_ faces: [Face]) -> String? {
       eyes: (point(f.eyes[0]), point(f.eyes[1])), nose: point(f.nose), mouth: point(f.mouth), score: round(min(1, max(0, f.score)))
     )
     face.seat = f.seat
+    face.head = f.head.map { Head(width: round($0.width), top: round($0.top)) }
     return face
   }
   return (try? JSONEncoder().encode(rounded)).flatMap { String(data: $0, encoding: .utf8) }
@@ -136,14 +157,17 @@ public struct FaceTracker: Sendable {
   }
 
   /// The faces found in a photo, each in the seat of the guest followed
-  /// there; the rest take the lowest seats free, from the frame's left.
+  /// there; the rest take the lowest seats free, from the frame's left. A
+  /// followed guest keeps the head they were followed with, so the hat they
+  /// posed in is the size that prints.
   public func seated(_ found: [Face]) -> [Face] {
     var free = faces
-    let known = found.map { face in Self.nearest(to: face, in: free).map { free.remove(at: $0.index).seat } }
-    var seats = Set(known.compactMap(\.self))
-    return zip(found, known).map { face, seat in
+    let known = found.map { face in Self.nearest(to: face, in: free).map { free.remove(at: $0.index) } }
+    var seats = Set(known.compactMap { $0?.seat })
+    return zip(found, known).map { face, was in
       var face = face
-      face.seat = seat ?? Self.takeSeat(&seats)
+      face.seat = was?.seat ?? Self.takeSeat(&seats)
+      face.head = was?.face.head ?? face.head
       return face
     }
   }

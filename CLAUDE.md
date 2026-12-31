@@ -47,6 +47,7 @@ finished session there and the QR links there; see **The gallery**.
 - `pnpm --filter @booth/booth mediapipe` - copies MediaPipe's wasm runtime into `apps/booth/public/mediapipe/wasm` (gitignored); `dev` and `build` run it first
 - `pnpm icons` - rasterises `apps/booth/src/app/icon.svg` into the home-screen PNGs; commit them
 - `pnpm ipad` - writes `apps/ipad/Booth.xcodeproj` from `project.yml` (XcodeGen; `--open` opens it); the project is never committed or edited by hand
+- `pnpm props` - writes the props drawn as SVG files (`packages/core/art`) into core; commit both, then run `pnpm ipad:assets`. `pnpm test` fails while they are stale
 - `pnpm ipad:assets` - regenerates the iPad app's catalogue, artwork and parity fixture from `packages/core`; commit them. `pnpm test` fails while they are stale
 - `pnpm ipad:testflight` - archives the iPad app and uploads it to TestFlight (`--no-upload` only exports it); the team and bundle ID are in the git-ignored `Config/Signing.local.xcconfig`
 - `pnpm ipad:test` - BoothKit's tests, on the Mac
@@ -270,10 +271,22 @@ session like the look, never a change to the files:
   gradients and `<use>`; no text, filters, masks or clip paths), nothing
   in it reads one way only, and it is drawn to read at 60 px, which is a
   face in a group print: bold silhouettes, a dark edge, no detail finer
-  than 2% of the artwork. New props: art in `prop-art.ts`, an entry in
+  than 2% of the artwork. New props: art in `prop-art.ts`, or an SVG
+  file in `packages/core/art` (the crown, from Quiver) that `pnpm props`
+  checks, crops and writes into core; an entry in
   `PROPS` (which gives the booth row's default, so `pnpm db:generate`),
   the id in `e2e/helpers.ts`; existing booths keep their stored list and
   the attendant turns new ones on in Setup.
+- **Hats go by the head** (`Fit.by`: "head" for the crown to the cat ears,
+  "face" for the rest). The iPad app measures each head, hair and all, from
+  the guests' outline (Vision's person segmentation, `measureHead` in
+  BoothKit): its width at the hairline and its top above the eyes, in face
+  widths, as `Face.head`. A hat's width and height above the eyes scale by
+  it against `TYPICAL_HEAD`, within `HEAD_SCALE`. Live it is measured four
+  times a second and settles slowly, and the photo keeps the head its guest
+  was followed with, so the hat prints the size it was posed in. No head (the web
+  kiosk and the simulator, which have no segmentation; two heads
+  touching) is a typical one, which is the fit as written.
 - **The mix** gives every guest a different prop, and another in every
   photo. `prop` is "mix" (`PropChoice`; not in the catalogue, and offered
   once two props are: `offersMix`) and `sessions.mix` is a deal per photo,

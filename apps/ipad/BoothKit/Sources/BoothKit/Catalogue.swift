@@ -10,6 +10,15 @@ public struct Catalogue: Decodable, Sendable {
   public let copyReserve: Int
   public let maxFaces: Int
   public let facesHeader: String
+  public let head: HeadRule
+
+  /// The head the props are drawn for, how far a hat goes from it, and how fast a followed one settles.
+  public struct HeadRule: Decodable, Sendable {
+    public struct Scale: Decodable, Sendable { public let least, most: Double }
+    public let typical: Head
+    public let scale: Scale
+    public let settle: Double
+  }
 
   public struct Timings: Decodable, Sendable {
     public let kioskIdleMs: Double
@@ -47,6 +56,9 @@ public struct Prop: Decodable, Identifiable, Sendable {
 
   public struct Fit: Decodable, Sendable {
     public enum Pin: String, Decodable, Sendable { case eyes, nose, mouth }
+    public enum Size: String, Decodable, Sendable { case face, head }
+    /// Whose size it goes by: a hat's is the head's, where that was measured.
+    public let by: Size
     /// The point on the face the prop is pinned to.
     public let to: Pin
     /// From that point along the face's own axes, in face widths.
@@ -113,7 +125,7 @@ public struct PropPlacement: Codable, Equatable, Sendable {
 }
 
 /// A face's own axes in the frame's pixels.
-private struct FaceAxes {
+struct FaceAxes {
   let x, y, angle, size: Double
 
   init(_ face: Face, frame: Extent) {
@@ -121,6 +133,11 @@ private struct FaceAxes {
     y = face.eyeMiddle.y * frame.height
     angle = atan2((face.eyes[1].y - face.eyes[0].y) * frame.height, (face.eyes[1].x - face.eyes[0].x) * frame.width)
     size = face.box.width * frame.width
+  }
+
+  /// The point `u` face widths along the eye line and `v` down the face from the middle of the eyes, in the frame's pixels.
+  func point(_ u: Double, _ v: Double) -> FacePoint {
+    FacePoint(x: x + size * (u * cos(angle) - v * sin(angle)), y: y + size * (u * sin(angle) + v * cos(angle)))
   }
 }
 
@@ -138,9 +155,12 @@ public func placeProp(_ prop: Prop, on face: Face, frame: Extent) -> PropPlaceme
   func along(_ u: Double, _ v: Double) -> FacePoint {
     FacePoint(x: u * cos(axes.angle) - v * sin(axes.angle), y: u * sin(axes.angle) + v * cos(axes.angle))
   }
-  let width = fit.width * axes.size
+  let rule = Catalogue.shared.head
+  let head = (fit.by == .head ? face.head : nil) ?? rule.typical
+  func scale(_ ratio: Double) -> Double { min(rule.scale.most, max(rule.scale.least, ratio)) }
+  let width = fit.width * axes.size * scale(head.width / rule.typical.width)
   let height = width * art.height / art.width
-  let offset = along(fit.offset.x * axes.size, fit.offset.y * axes.size)
+  let offset = along(fit.offset.x * axes.size, fit.offset.y * axes.size * scale(head.top / rule.typical.top))
   let toMiddle = along((0.5 - fit.pin.x) * width, (0.5 - fit.pin.y) * height)
   return PropPlacement(
     x: pin.x + offset.x + toMiddle.x, y: pin.y + offset.y + toMiddle.y,

@@ -240,6 +240,33 @@ describe("seats", () => {
   });
 });
 
+describe("heads", () => {
+  const head = { width: 1.11, top: 0.72 };
+
+  it("travel with the photo, and one that makes no sense costs only itself", () => {
+    expect(parseFaces([{ ...FACE, head: { ...head, extra: 1 } }])).toEqual([{ ...FACE, head }]);
+    for (const bad of [null, 1, {}, { width: 1 }, { width: 0, top: 0.6 }, { width: 1, top: 50 }, { width: "1", top: 1 }]) {
+      expect(parseFaces([{ ...FACE, head: bad }])).toEqual([FACE]);
+    }
+  });
+
+  it("settle slowly from a typical one, however far the face moved, and outlast a look that says nothing", () => {
+    const first = blendFaces(FACE, { ...at(FACE, 0.2), head }, 1).head!;
+    expect(first.width).toBeCloseTo(0.97 + 0.14 * 0.3);
+    expect(first.top).toBeCloseTo(0.66 + 0.06 * 0.3);
+    expect(blendFaces({ ...FACE, head }, FACE, 1).head).toEqual(head);
+    expect(blendFaces(FACE, FACE, 1)).not.toHaveProperty("head");
+  });
+
+  it("print as the guest was followed, or as the photo has it when they were not", () => {
+    const followed = trackFaces([], [{ ...FACE, head }], 0, () => 1);
+    const other = { width: 0.8, top: 0.5 };
+    expect(seatFaces([{ ...FACE, head: other }], followed)[0]!.head).toEqual(head);
+    expect(seatFaces([{ ...FACE, head: other }], [])[0]!.head).toEqual(other);
+    expect(seatFaces([FACE], [])[0]).not.toHaveProperty("head");
+  });
+});
+
 describe("blendFaces", () => {
   it("moves every point the same share of the way", () => {
     const halfway = blendFaces(FACE, at(FACE, 0.2, 0.1), 0.5);

@@ -24,6 +24,7 @@
     "assets": "tsx scripts/make-sample-assets.ts",
     "templates:wedding": "tsx scripts/make-wedding-templates.ts",
     "icons": "tsx scripts/make-icons.ts",
+    "props": "tsx scripts/make-prop-art.ts",
     "ipad": "apps/ipad/generate.sh",
     "ipad:assets": "tsx scripts/make-ipad-assets.ts",
     "ipad:testflight": "apps/ipad/testflight.sh",

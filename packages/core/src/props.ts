@@ -9,17 +9,18 @@
  *
  * A prop is pinned to a point on the face (between the eyes, the nose,
  * the mouth), offset along the face's own axes, sized in face widths,
- * and turned with the eye line, so it tilts when the head does.
+ * and turned with the eye line, so it tilts when the head does. What is
+ * worn on the head goes by the head's own size where it was measured
+ * (`Face.head`), so a bald guest's crown is not made for a head of curls.
  */
 import type { Crop } from "./viewfinder";
-import { faceAxes, type Face } from "./faces";
+import { HEAD_SCALE, TYPICAL_HEAD, faceAxes, type Face } from "./faces";
 import {
   BEARD,
   BOW_TIE,
   BUNNY_EARS,
   CAT_EARS,
   COWBOY_HAT,
-  CROWN,
   FLOWERS,
   HALO,
   HEARTS,
@@ -34,6 +35,7 @@ import {
   VEIL,
   type Art,
 } from "./prop-art";
+import { CROWN } from "./prop-art-files";
 
 export type PropId =
   | "none"
@@ -57,6 +59,8 @@ export type PropId =
   | "bowtie";
 
 export interface Fit {
+  /** Whose size it goes by: a hat's is the head's, hair and all, where that was measured. */
+  by: "face" | "head";
   /** The point on the face the prop is pinned to. */
   to: "eyes" | "nose" | "mouth";
   /** From that point, in face widths: x towards the face's right as the frame shows it, y down its length. */
@@ -76,29 +80,29 @@ export interface Prop {
   fit: Fit;
 }
 
-const NOWHERE: Fit = { to: "eyes", offset: { x: 0, y: 0 }, width: 0, pin: { x: 0.5, y: 0.5 } };
+const NOWHERE: Fit = { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 0, pin: { x: 0.5, y: 0.5 } };
 
 /** Every prop the booth knows, in the order the kiosk and admin show them. */
 export const PROPS: readonly Prop[] = [
   { id: "none", name: "No props", art: null, fit: NOWHERE },
-  { id: "crown", name: "Crown", art: CROWN, fit: { to: "eyes", offset: { x: 0, y: -0.37 }, width: 0.86, pin: { x: 0.5, y: 0.94 } } },
-  { id: "tiara", name: "Tiara", art: TIARA, fit: { to: "eyes", offset: { x: 0, y: -0.4 }, width: 0.95, pin: { x: 0.5, y: 0.9 } } },
-  { id: "flowers", name: "Flowers", art: FLOWERS, fit: { to: "eyes", offset: { x: 0, y: -0.4 }, width: 1.45, pin: { x: 0.5, y: 0.6 } } },
-  { id: "veil", name: "Veil", art: VEIL, fit: { to: "eyes", offset: { x: 0, y: -0.52 }, width: 1.95, pin: { x: 0.5, y: 0.13 } } },
-  { id: "halo", name: "Halo", art: HALO, fit: { to: "eyes", offset: { x: 0, y: -0.9 }, width: 0.9, pin: { x: 0.5, y: 0.5 } } },
-  { id: "tophat", name: "Top hat", art: TOP_HAT, fit: { to: "eyes", offset: { x: 0, y: -0.37 }, width: 1.15, pin: { x: 0.5, y: 0.88 } } },
-  { id: "cowboy", name: "Cowboy", art: COWBOY_HAT, fit: { to: "eyes", offset: { x: 0, y: -0.3 }, width: 1.75, pin: { x: 0.5, y: 0.88 } } },
-  { id: "partyhat", name: "Party hat", art: PARTY_HAT, fit: { to: "eyes", offset: { x: 0, y: -0.38 }, width: 0.8, pin: { x: 0.5, y: 0.9 } } },
-  { id: "bunny", name: "Bunny ears", art: BUNNY_EARS, fit: { to: "eyes", offset: { x: 0, y: -0.6 }, width: 1.5, pin: { x: 0.5, y: 0.72 } } },
-  { id: "cat", name: "Cat ears", art: CAT_EARS, fit: { to: "eyes", offset: { x: 0, y: -0.5 }, width: 1.2, pin: { x: 0.5, y: 0.62 } } },
-  { id: "hearts", name: "Hearts", art: HEARTS, fit: { to: "eyes", offset: { x: 0, y: 0.02 }, width: 0.98, pin: { x: 0.5, y: 0.48 } } },
-  { id: "shades", name: "Shades", art: SHADES, fit: { to: "eyes", offset: { x: 0, y: 0.02 }, width: 1.0, pin: { x: 0.5, y: 0.44 } } },
-  { id: "specs", name: "Specs", art: SPECS, fit: { to: "eyes", offset: { x: 0, y: 0 }, width: 0.98, pin: { x: 0.5, y: 0.52 } } },
-  { id: "mask", name: "Mask", art: MASK, fit: { to: "eyes", offset: { x: 0, y: 0 }, width: 1.05, pin: { x: 0.5, y: 0.46 } } },
-  { id: "moustache", name: "Moustache", art: MOUSTACHE, fit: { to: "mouth", offset: { x: 0, y: -0.1 }, width: 0.64, pin: { x: 0.5, y: 0.4 } } },
-  { id: "beard", name: "Beard", art: BEARD, fit: { to: "mouth", offset: { x: 0, y: 0 }, width: 1.12, pin: { x: 0.5, y: 0.41 } } },
-  { id: "lips", name: "Lips", art: LIPS, fit: { to: "mouth", offset: { x: 0, y: 0 }, width: 0.44, pin: { x: 0.5, y: 0.5 } } },
-  { id: "bowtie", name: "Bow tie", art: BOW_TIE, fit: { to: "mouth", offset: { x: 0, y: 0.5 }, width: 0.85, pin: { x: 0.5, y: 0.5 } } },
+  { id: "crown", name: "Crown", art: CROWN, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.35 }, width: 1.1, pin: { x: 0.5, y: 0.94 } } },
+  { id: "tiara", name: "Tiara", art: TIARA, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.4 }, width: 0.95, pin: { x: 0.5, y: 0.9 } } },
+  { id: "flowers", name: "Flowers", art: FLOWERS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.4 }, width: 1.45, pin: { x: 0.5, y: 0.6 } } },
+  { id: "veil", name: "Veil", art: VEIL, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.52 }, width: 1.95, pin: { x: 0.5, y: 0.13 } } },
+  { id: "halo", name: "Halo", art: HALO, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.9 }, width: 0.9, pin: { x: 0.5, y: 0.5 } } },
+  { id: "tophat", name: "Top hat", art: TOP_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.37 }, width: 1.15, pin: { x: 0.5, y: 0.88 } } },
+  { id: "cowboy", name: "Cowboy", art: COWBOY_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.3 }, width: 1.75, pin: { x: 0.5, y: 0.88 } } },
+  { id: "partyhat", name: "Party hat", art: PARTY_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.38 }, width: 0.8, pin: { x: 0.5, y: 0.9 } } },
+  { id: "bunny", name: "Bunny ears", art: BUNNY_EARS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.6 }, width: 1.5, pin: { x: 0.5, y: 0.72 } } },
+  { id: "cat", name: "Cat ears", art: CAT_EARS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.5 }, width: 1.2, pin: { x: 0.5, y: 0.62 } } },
+  { id: "hearts", name: "Hearts", art: HEARTS, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0.02 }, width: 0.98, pin: { x: 0.5, y: 0.48 } } },
+  { id: "shades", name: "Shades", art: SHADES, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0.02 }, width: 1.0, pin: { x: 0.5, y: 0.44 } } },
+  { id: "specs", name: "Specs", art: SPECS, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 0.98, pin: { x: 0.5, y: 0.52 } } },
+  { id: "mask", name: "Mask", art: MASK, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 1.05, pin: { x: 0.5, y: 0.46 } } },
+  { id: "moustache", name: "Moustache", art: MOUSTACHE, fit: { by: "face", to: "mouth", offset: { x: 0, y: -0.1 }, width: 0.64, pin: { x: 0.5, y: 0.4 } } },
+  { id: "beard", name: "Beard", art: BEARD, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, width: 1.12, pin: { x: 0.5, y: 0.41 } } },
+  { id: "lips", name: "Lips", art: LIPS, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, width: 0.44, pin: { x: 0.5, y: 0.5 } } },
+  { id: "bowtie", name: "Bow tie", art: BOW_TIE, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0.5 }, width: 0.85, pin: { x: 0.5, y: 0.5 } } },
 ];
 
 /** The ids in catalogue order, typed as a non-empty tuple for schema validators. */
@@ -265,9 +269,10 @@ export function placeProp(face: Face, id: PropId, frame: { width: number; height
   const sin = Math.sin(axes.angle);
   // Along the face: u is its right (along the eye line), v its down.
   const along = (u: number, v: number) => ({ x: u * cos - v * sin, y: u * sin + v * cos });
-  const width = fit.width * axes.size;
+  const head = (fit.by === "head" && face.head) || TYPICAL_HEAD;
+  const width = fit.width * axes.size * headScale(head.width / TYPICAL_HEAD.width);
   const height = (width * art.height) / art.width;
-  const offset = along(fit.offset.x * axes.size, fit.offset.y * axes.size);
+  const offset = along(fit.offset.x * axes.size, fit.offset.y * axes.size * headScale(head.top / TYPICAL_HEAD.top));
   const toMiddle = along((0.5 - fit.pin.x) * width, (0.5 - fit.pin.y) * height);
   return {
     x: pin.x + offset.x + toMiddle.x,
@@ -276,6 +281,10 @@ export function placeProp(face: Face, id: PropId, frame: { width: number; height
     height,
     angle: (axes.angle * 180) / Math.PI,
   };
+}
+
+function headScale(ratio: number): number {
+  return Math.min(HEAD_SCALE.most, Math.max(HEAD_SCALE.least, ratio));
 }
 
 /** The axis-aligned box a placement covers once turned, in the frame's pixels. */
