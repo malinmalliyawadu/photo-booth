@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, Shuffle, Sparkles } from "lucide-react";
 import { planPoses, poseById, poseImageUrl, propById, propChoices, type CameraMode, type PoseId, type PropId } from "@booth/core";
 import type { TemplateSummary } from "@booth/db";
@@ -9,7 +9,10 @@ import { Grain, Spotlight } from "@/components/chrome";
 import { CameraPreview } from "../camera-preview";
 import { PropSwatch, PropTile } from "../choice";
 import type { FaceFinder } from "../face-finder";
+import { GuestTagLine } from "../guest-tag";
 import { FilmProgress, type Progress } from "../progress";
+import type { Sounds } from "../sounds";
+import { tagOf, useGuestTag } from "../use-guest-tag";
 import type { IpadCamera } from "../use-ipad-camera";
 
 /**
@@ -20,8 +23,12 @@ import type { IpadCamera } from "../use-ipad-camera";
  * One tap starts the countdown with whatever is on. Nothing is stored
  * until then; the review lets them change the props after.
  *
- * Each half is there only when the booth offers it: the props need the
- * iPad's face finder, the ideas need the attendant to have them on. The
+ * A guest can also hold up the QR code from their invitation, and the
+ * photos go to the gallery under their name.
+ *
+ * Each part is there only when the booth offers it: the props need the
+ * iPad's face finder, the ideas need the attendant to have them on, the
+ * codes need the iPad's camera and a gallery that knows them. The
  * ideas start off, because a group that knows what to do should not
  * wait out the seconds added for reading them.
  */
@@ -32,6 +39,8 @@ export function ReadyScreen({
   finder,
   props,
   poseIdeas,
+  guestHost,
+  sounds,
   progress,
   busy,
   error,
@@ -46,16 +55,27 @@ export function ReadyScreen({
   props: PropId[] | null;
   /** Whether the booth offers pose ideas. */
   poseIdeas: boolean;
+  /** The site whose codes tag the photos, or null when the booth reads none. */
+  guestHost: string | null;
+  sounds: Sounds;
   progress: Progress;
   busy: boolean;
   error: string | null;
-  onStart: (prop: PropId | undefined, poses: PoseId[] | null) => void;
+  onStart: (prop: PropId | undefined, poses: PoseId[] | null, guest: { code: string; name: string | null } | null) => void;
   onBack: () => void;
 }) {
   const choices = props ? propChoices(props) : [];
   // The first prop on, so the guests see what this is the moment they arrive.
   const [prop, setProp] = useState<PropId>(choices[1] ?? choices[0] ?? "none");
   const [ideas, setIdeas] = useState(false);
+
+  const video = useRef<HTMLVideoElement>(null);
+  const { tag, clear } = useGuestTag(video, guestHost);
+  // Heard as well as seen: the guest is looking at their phone.
+  const read = tag.status === "known" || tag.status === "unavailable";
+  useEffect(() => {
+    if (read) sounds.tick(true);
+  }, [read, sounds]);
 
   // The most faces seen at once; the plan is for that many, or for
   // anyone while nobody has been seen (another camera, nobody in the
@@ -103,9 +123,11 @@ export function ReadyScreen({
               shot={1}
               prop={props ? prop : "none"}
               look="none"
+              videoRef={video}
               onPeople={poseIdeas ? seen : undefined}
             />
           </div>
+          {guestHost !== null && <GuestTagLine tag={tag} onClear={clear} disabled={busy} />}
           {poseIdeas && ideas && (
             <div className="shrink-0 border-t border-ivory/10 px-4 pt-3 pb-4">
               <div className="mb-3 flex items-center justify-between gap-4 pl-1">
@@ -192,7 +214,7 @@ export function ReadyScreen({
         )}
         <button
           type="button"
-          onClick={() => onStart(props ? prop : undefined, poseIdeas && ideas ? plan.poses : null)}
+          onClick={() => onStart(props ? prop : undefined, poseIdeas && ideas ? plan.poses : null, tagOf(tag))}
           className="tap"
           disabled={busy}
           data-testid="start"

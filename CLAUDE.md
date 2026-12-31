@@ -20,8 +20,9 @@ Vitest for pure modules, Playwright for the kiosk's happy path.
 | Path | What it is | Runs on |
 | --- | --- | --- |
 | `apps/booth` | Next.js: kiosk (`/`), admin (`/admin`, `/admin/sessions`, `/admin/setup`), slideshow (`/slideshow`), the session API, the SSE stream, `/media` | The controller, or Coolify |
+| `apps/ipad` | The native kiosk: SwiftUI, a client of the booth app's API; `BoothKit` in it is the pure logic (see **The iPad app**) | The iPad, in place of `/` in Safari |
 | `packages/worker` | Node process: camera, compositor, the CUPS printer, the gallery sync, the jobs lanes | The controller, or Coolify |
-| `packages/core` | Pure, tested: session state machine, short IDs, slot detection, print constants and the paper and ink counts, the IPP codec and what the printer's states mean, the filter catalogue and its pixel arithmetic, the faces a photo holds and the face props' catalogue, artwork and placement, the pose ideas and their planner, the compositor's geometry, the `Camera` interface, the iPad capture plan and viewfinder crop, the gallery setting and sync plan | The app and the worker |
+| `packages/core` | Pure, tested: session state machine, short IDs, slot detection, print constants and the paper and ink counts, the IPP codec and what the printer's states mean, the filter catalogue and its pixel arithmetic, the guest codes and names, the faces a photo holds and the face props' catalogue, artwork and placement, the pose ideas and their planner, the compositor's geometry, the `Camera` interface, the iPad capture plan and viewfinder crop, the gallery setting and sync plan | The app and the worker |
 | `packages/db` | Drizzle schema + migrations, the repositories, the data directory, the snapshot | The app and the worker |
 | `templates/` | Layout PNGs and optional JSON sidecars; the seed loads them | Uploaded through admin on the night |
 | `ops/` | `tailscale.sh` (the booth's HTTPS address on the tailnet), `printer.sh` (the SELPHY's CUPS queue: USB on Linux, AirPrint on a Mac), `ca.sh` (the private certificate authority for `pnpm dev`); systemd units and the soak test arrive in phase 6 | The controller |
@@ -45,6 +46,10 @@ finished session there and the QR links there; see **The gallery**.
 - `pnpm templates:wedding` - redraws the wedding's four layouts (needs the wedding planner's checkout for the roses)
 - `pnpm --filter @booth/booth mediapipe` - copies MediaPipe's wasm runtime into `apps/booth/public/mediapipe/wasm` (gitignored); `dev` and `build` run it first
 - `pnpm icons` - rasterises `apps/booth/src/app/icon.svg` into the home-screen PNGs; commit them
+- `pnpm ipad` - writes `apps/ipad/Booth.xcodeproj` from `project.yml` (XcodeGen; `--open` opens it); the project is never committed or edited by hand
+- `pnpm ipad:assets` - regenerates the iPad app's catalogue, artwork and parity fixture from `packages/core`; commit them. `pnpm test` fails while they are stale
+- `pnpm ipad:testflight` - archives the iPad app and uploads it to TestFlight (`--no-upload` only exports it); the team and bundle ID are in the git-ignored `Config/Signing.local.xcconfig`
+- `pnpm ipad:test` - BoothKit's tests, on the Mac
 - `pnpm build`, then `pnpm start` - the booth for real: the built app and the worker on 127.0.0.1, which `tailscale serve` puts on the tailnet over HTTPS (`ops/tailscale.sh`, once per controller)
 - `pnpm dev` - booth app over **HTTPS on 3100** plus the worker; `pnpm --filter @booth/booth dev:http` for a browser that will not trust the private CA
 - `pnpm test` - Vitest, every pure module
@@ -165,6 +170,60 @@ camera and the worker's capture job only logs that it is waiting.
 camera mode, to the centred cover crop of the slot(s) the shot fills,
 which is how `Composite` and the compositor (`placePhotos`) crop the photo.
 
+## The iPad app (`apps/ipad`)
+
+A native kiosk for the same booth: it follows `/api/events` and posts
+the same commands as the web kiosk, which stays. The controller does not
+know which of the two it is talking to, so a change to the snapshot or
+to a kiosk route has to keep both working. In iPad mode every open kiosk
+takes the photos: **one kiosk at a time**.
+
+- **`BoothKit` is `packages/core` for the iPad**: the snapshot's types,
+  which screen shows, the capture plan, the crops, the props' placement,
+  the pose planner, the looks, the guest codes and the copy rule, with no
+  UI, tested on the Mac. Two implementations drift, so core generates
+  what they share: `catalogue.json` (the props, looks, poses and
+  timings), the props' and poses' PNGs, and `parity.json`, core's own
+  answers, which `ParityTests` holds BoothKit to. A new prop, look or
+  pose needs `pnpm ipad:assets` and a new build of the app.
+- **Faces and codes are Apple's Vision**, not MediaPipe and ZXing: the
+  shots carry the same faces in the same header. In the simulator
+  Vision's face landmarks drift to nonsense and the newer code readers
+  find nothing, so there it uses the face boxes with typical proportions,
+  and the older reader. The looks are Core Image on sRGB values.
+- **Liquid Glass is for controls only** (buttons, panels, status lines),
+  never glass on glass, and never on a photo or the camera. The controls are
+  the system's; Marcellus is for the big words and SF for everything else.
+  The room behind (`Ambience`) is a soft blur of the camera or the
+  guests' photo, drawn once behind every screen. Hence iPadOS 26.
+- **Things carry from screen to screen** (`Carried`): the layout tapped
+  becomes the viewfinder, which fills the screen for the countdown, and
+  one print goes from the review to the QR. Off with Reduce Motion.
+- **A photo opens full screen** (`PhotoViewer`) from the review, the QR
+  screen and a copy: pinch, double tap, swipe to the next, pull down to
+  close, at the camera's full resolution. On the review, "Retake photo n"
+  is in there, so unlike the web, picking a photo is looking at it.
+- The simulator has no camera: `BOOTH_CAMERA_PHOTO` is a file to use in
+  its place, and `BOOTH_URL` the booth's address (debug builds only).
+- **Marcellus, not the web kiosk's Bodoni Moda**: Bodoni's hairlines
+  vanish over a photo from a step back (a countdown "5" came apart into
+  two pieces). It is also the face of the wedding's invitation, so an event
+  named after a couple ("Ana & Bo", or "and") is set as their wordmark
+  (`Wordmark`, `coupleNames`): engraved capitals and a gold EB Garamond
+  ampersand, which is that one glyph's outline and not a second font. Any
+  other event name is set as typed. The name is still only admin's.
+- **Nothing a guest waits for runs on the main thread**: `LivePainter`
+  draws the camera straight from its own queue, `Artwork` decodes the props
+  and puts them in a look ahead of the screen that shows them, `Sounds`
+  starts the audio at launch, and the countdown's ring is one Core
+  Animation. Screens cross-fade; a full-screen blur over glass and a live
+  camera is more than a frame's work. A snapshot that only says the booth
+  is still there redraws nothing.
+- **Measuring it**: in the simulator `BOOTH_FRAMES` is a file `FrameMeter`
+  writes each screen's missed frames to, and `BOOTH_WALK=2` goes round the
+  kiosk twice by itself in the second layout (it takes real sessions, so
+  point it at a test booth). It sees the main thread, not the GPU.
+
 ## Props (`packages/core/src/faces.ts`, `props.ts`, `prop-art.ts`)
 
 Face filters, as a photo booth's props: a crown, a tiara, a flower
@@ -273,7 +332,7 @@ due countdowns. It reports `worker`, `camera`,
 
 The booth is lent to other parties, so it knows nothing about any one
 site: it knows how to push a session to a URL with a token, and what
-link to put in the QR. Three variables, all optional:
+link to put in the QR. Four variables, all optional:
 
 - `GALLERY_SYNC_URL` and `GALLERY_SYNC_TOKEN` (the worker): where each
   finished session is POSTed as multipart form data: `session` (the
@@ -289,7 +348,10 @@ link to put in the QR. Three variables, all optional:
   broken promise, and Setup says so. The kiosk draws the QR in the page
   from the link (`kiosk/qr-code.tsx`), so the tag never waits on an image.
 
-`gallerySetting(env)` reads them and reports half a configuration
+- `GALLERY_GUEST_URL` (the app, with `GALLERY_SYNC_TOKEN`): where a
+  guest's scanned code is looked up; see **Whose photos they are**.
+
+`gallerySetting(env)` reads the sync's two and reports half a configuration
 instead of guessing; `planSync` decides whether a session is uploaded,
 skipped (no gallery, or deleted), composed first (all its photos but
 no web JPEG: a session from before the compositor, or one it failed on)
@@ -299,8 +361,30 @@ the mirror are baked in, and the shots are the camera's own frames.
 With no gallery configured a session is simply never `synced`, and the
 admin row says so.
 
+**Whose photos they are** (`packages/core/src/guests.ts`). In iPad mode
+the get-ready screen reads QR codes off the live camera
+(`kiosk/use-guest-tag.ts`: ZXing in a web worker, bundled, because
+Safari has no BarcodeDetector), and a guest holding up the one from
+their invitation has the photos filed under their name. `guestCode`
+takes only links to `GALLERY_GUEST_URL`'s host, so no other code a guest
+holds up is sent anywhere. The kiosk asks `POST /api/kiosk/guest`, which
+asks the gallery with the token (`{"code"}` for `{"name"}`, or 404) and
+gives up after 5 s; no answer is not a no, and the countdown never waits
+for one. `POST /api/sessions` carries the code and name as `guest`, a
+tag that does not hold up is dropped rather than refused, and the sync
+sends the code as the `guest` field, which the gallery reads for itself
+and answers with the name. **The code is the guest's credential on the
+site**: it lives in `sessions.guestCode`, goes to the gallery and nowhere
+else, never into the snapshot (`tagged` and `guestName` are) or a log,
+and deleting the session clears it. The last code held up wins: one
+session, one name. With codes on, the get-ready screen shows even when
+there are no props or pose ideas.
+
 The wedding-planner's end is `POST /api/booth/photos` (the token is its
-`BOOTH_SYNC_TOKEN`) and the page `/i/booth/{id}`, which shows the print
+`BOOTH_SYNC_TOKEN`), `POST /api/booth/guests` (a household's name for its
+invitation link; the venue's dance floor code is shared, so it names
+nobody), `/i/{token}/code` (that link as a QR, for a guest with only
+their phone) and the page `/i/booth/{id}`, which shows the print
 with a save button, says "on its way" until the sync lands, and 404s
 like the rest of its public surface when the site is unpublished or the
 couple hid the photo.
@@ -513,8 +597,8 @@ the context. `booth.sounds` switches them off from Setup.
 - **Reprint** is a plain `print` job with `reprint: true`; it does not
   touch the session's phase.
 - **The kiosk's path is short and staged.** Attract, the layout, one
-  get-ready screen (props and pose ideas together; skipped when the
-  booth offers neither), the countdown, the review, the QR. Where the
+  get-ready screen (props, pose ideas and the guest's code together;
+  skipped when the booth offers none of them), the countdown, the review, the QR. Where the
   guests are shows as a strip of film frames (`kiosk/progress.tsx`)
   counting only the screens this visit shows, never as a "Step n of m"
   label over the heading. The review opens on the print alone, centred

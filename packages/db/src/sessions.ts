@@ -80,6 +80,12 @@ export async function findActiveSession(dbOrTx: Db | Tx): Promise<SessionRow | n
   return row ?? null;
 }
 
+/** A guest's scanned code, and the name the gallery gave for it if it had answered. */
+export interface GuestTag {
+  code: string;
+  name: string | null;
+}
+
 /**
  * A guest tapped a layout, picked the props to pose in when the booth
  * offers any, and took the pose ideas it planned for them if they wanted
@@ -88,12 +94,14 @@ export async function findActiveSession(dbOrTx: Db | Tx): Promise<SessionRow | n
  * active, or for a layout, props or ideas that are not offered - all
  * things a second finger on the iPad, or an attendant changing Setup,
  * can cause. The photos start in the booth's default look; the guest
- * picks another on the review screen.
+ * picks another on the review screen. `guest` is whose photos they are,
+ * when somebody held up their code.
  */
 export async function startSession(
   templateId: string,
   prop: PropId = DEFAULT_PROP,
   poses: PoseId[] | null = null,
+  guest: GuestTag | null = null,
   now = new Date(),
 ): Promise<SessionRow> {
   return db.transaction(async (tx) => {
@@ -132,6 +140,8 @@ export async function startSession(
         id,
         templateId,
         poses,
+        guestCode: guest?.code ?? null,
+        guestName: guest?.name ?? null,
         shotCount: state.shotCount,
         countdownSeconds: state.countdownSeconds,
         ...stateToColumns(state),
@@ -327,8 +337,12 @@ export async function setComposite(
   return true;
 }
 
-export async function markSynced(id: string): Promise<void> {
-  await db.update(sessions).set({ syncedAt: new Date(), updatedAt: new Date() }).where(eq(sessions.id, id));
+/** The gallery has the photos. `guestName` is who it filed them under, when it said: it has the last word on a code. */
+export async function markSynced(id: string, guestName: string | null = null): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ syncedAt: new Date(), updatedAt: new Date(), ...(guestName ? { guestName } : {}) })
+    .where(and(eq(sessions.id, id), isNull(sessions.deletedAt)));
 }
 
 export async function countPrint(id: string): Promise<void> {
@@ -387,6 +401,8 @@ export async function deleteSession(id: string): Promise<void> {
         compositePath: null,
         webPath: null,
         thumbPath: null,
+        guestCode: null,
+        guestName: null,
         countdownEndsAt: null,
         updatedAt: new Date(),
       })

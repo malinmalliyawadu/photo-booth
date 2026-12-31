@@ -189,13 +189,14 @@ const sync: Handler = async (job, services) => {
     case "compose":
       throw new Error("the session’s photos were put together but not recorded");
     case "upload": {
-      const { url } = await services.gallery.upload({
+      const { url, guest } = await services.gallery.upload({
         id,
         takenAt: session.createdAt,
+        guestCode: session.guestCode,
         photo: resolveData(plan.photo),
         thumb: resolveData(plan.thumb),
       });
-      await markSynced(id);
+      await markSynced(id, guest);
       services.log(`session ${id}: in the gallery at ${url}`);
     }
   }

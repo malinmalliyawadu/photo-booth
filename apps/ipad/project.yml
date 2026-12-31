@@ -1,0 +1,64 @@
+# The Xcode project is generated from this file (`pnpm ipad`), never edited
+# by hand or committed.
+name: Booth
+options:
+  bundleIdPrefix: photo.booth
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "26.0"
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+packages:
+  BoothKit:
+    path: BoothKit
+targets:
+  Booth:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: BoothKit
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        TARGETED_DEVICE_FAMILY: "2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Booth
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: Launch
+        UIUserInterfaceStyle: Dark
+        UIStatusBarHidden: true
+        UIRequiresPersistentWiFi: true
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIAppFonts:
+          - Marcellus-Regular.ttf
+        NSCameraUsageDescription: The booth takes the guests’ photos with the front camera.
+        NSLocalNetworkUsageDescription: The booth’s photos go to the controller on this network.
+        # Only the system's own HTTPS.
+        ITSAppUsesNonExemptEncryption: false
+        # A controller by its .local name or on localhost may be plain http; anything else is https.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+schemes:
+  Booth:
+    build:
+      targets:
+        Booth: all
+    run:
+      config: Debug

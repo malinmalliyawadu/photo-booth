@@ -65,6 +65,7 @@ function SessionRow({
         </p>
         <p className="mt-0.5 text-xs text-ivory-soft">
           {[
+            s.guestName ? `for ${s.guestName}` : s.tagged ? "a guest’s code, not named yet" : null,
             template?.name ?? "Unknown layout",
             s.filter !== "colour" ? filterById(s.filter).name.toLowerCase() : null,
             s.prop !== "none" ? propById(s.prop).name.toLowerCase() : null,

@@ -139,6 +139,12 @@ test("a prop the booth does not offer is refused, before posing and on the revie
   await request.patch("/api/admin/booth", { data: { props: [] } });
   await page.getByTestId("attract").click();
   await page.getByTestId(`layout-${layout.id}`).click();
+  // Unless the booth reads guests' codes: getting ready is where one is held up, so the screen stays, without the props.
+  if ((await snapshot(request)).guests.kind === "on") {
+    await expect(page.getByTestId("guest-tag")).toBeVisible();
+    await expect(page.getByTestId("prop-choices")).toHaveCount(0);
+    await page.getByTestId("start").click();
+  }
   await expect(page.getByTestId("live")).toBeVisible();
   await expect(page.getByTestId("ready")).toHaveCount(0);
   expect((await snapshot(request)).session?.prop).toBe("none");

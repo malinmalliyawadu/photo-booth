@@ -1,0 +1,7 @@
+*.xcodeproj
+/App/Info.plist
+/Config/Signing.local.xcconfig
+.build
+/build
+DerivedData
+xcuserdata

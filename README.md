@@ -55,6 +55,35 @@ devices apart, Tailscale relays through the internet instead. Bring
 both up while the venue has internet: Tailscale needs it to sign in
 and to renew the certificate.
 
+### The iPad app
+
+`apps/ipad` is a native kiosk that takes the place of Safari on the
+iPad. It talks to the same controller, so nothing changes on that side,
+and `/admin` and `/slideshow` stay on the web. It needs an iPad on
+iPadOS 26 and a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+(`brew install xcodegen`).
+
+1. Put your Apple developer team in `apps/ipad/Config/Signing.local.xcconfig`
+   (git ignores it): `DEVELOPMENT_TEAM = ABCDE12345`, and
+   `BOOTH_BUNDLE_ID = ...` if the default one is taken.
+2. `pnpm ipad --open` writes the Xcode project and opens it. Pick the
+   iPad and press Run.
+3. On the iPad, type the booth's address, the one `ops/tailscale.sh`
+   printed, and allow the camera. To change the address later: Settings,
+   Apps, Booth.
+4. On the night, turn on Guided Access (Settings, Accessibility) so the
+   guests stay in the app.
+
+**One kiosk at a time.** With the camera on the iPad, every open kiosk
+takes the photos, so close the web kiosk while the app is running.
+
+Or hand it out through TestFlight: `pnpm ipad:testflight` archives and
+uploads a build, once App Store Connect has an app record for the bundle
+ID. A TestFlight build stops opening after 90 days.
+
+An app signed with a free Apple account stops opening after 7 days; one
+from a paid team lasts a year. Install it again shortly before the party.
+
 ## Layouts
 
 Design at 148 x 100 mm in Canva, paint every photo slot solid `#FF00FF`,
@@ -130,6 +159,16 @@ Leave them unset and the print is the copy: the kiosk shows no QR code,
 and Setup on `/admin` says so. The "Sync" card on `/admin`
 says whether the site is reachable, and every finished session has a
 "send again" button there.
+
+Guests can put their name on their photos: with the iPad camera, a
+guest holds the QR code from their invitation up to the screen while
+they get ready, and the photos are filed under their name. Set
+`GALLERY_GUEST_URL` to switch it on (the wedding-planner's
+`/api/booth/guests`); it uses the same token as the sync. For the
+wedding it is the invitation's own code, the one that also opens the
+song requests; guests without the card find it on their phone under
+"Show my code for the photo booth". The dance floor code on the venue's
+tables is the same for everyone, so it names nobody.
 
 ## The printer
 
