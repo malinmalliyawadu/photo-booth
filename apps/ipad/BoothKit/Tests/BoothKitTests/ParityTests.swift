@@ -15,9 +15,11 @@ private struct Parity: Decodable {
     let id: String, steps: Int, pixels: [Pixel]
   }
   struct Tracking: Decodable {
-    struct Tracked: Decodable { let id: Int, face: Face, seenAt: Double }
+    struct Tracked: Decodable { let id, seat: Int, face: Face, seenAt: Double }
     let at: Double, detected: [Face], tracked: [Tracked]
   }
+  struct Seating: Decodable { let followed: [Tracking.Tracked], faces, seated: [Face] }
+  struct Wearing: Decodable { let prop: String, mix: [[String]]?, seat: Int?, index, shot: Int, wears: String }
   struct Ladder: Decodable { let shots: Int, ladder: [Int] }
   struct Plan: Decodable { let people: Int?, shots: Int, random: Double, plan: [String] }
   struct Copy: Decodable { let booth: CopyBooth, session: CopySession, now: Date, refusal: String?, paused: String?, printsPaused: Bool }
@@ -26,7 +28,7 @@ private struct Parity: Decodable {
   struct Link: Decodable { let template, id, link: String }
 
   let coverCrop: [Cover], viewfinder: [Viewfinder], placement: [Placement], faceCrop: [CloseUp], looks: [LookCase]
-  let tracking: [Tracking], ladders: [Ladder], poses: [Plan], copies: [Copy], timeouts: [Timeout], codes: [Code], links: [Link]
+  let tracking: [Tracking], seating: [Seating], wearing: [Wearing], ladders: [Ladder], poses: [Plan], copies: [Copy], timeouts: [Timeout], codes: [Code], links: [Link]
 
   static func load() throws -> Parity {
     let url = try #require(Bundle.module.url(forResource: "parity", withExtension: "json"))
@@ -79,10 +81,19 @@ struct ParityTests {
     for step in core.tracking {
       tracker.update(step.detected, now: step.at)
       #expect(tracker.faces.map(\.id) == step.tracked.map(\.id))
+      #expect(tracker.faces.map(\.seat) == step.tracked.map(\.seat))
       for (got, want) in zip(tracker.faces, step.tracked) {
         #expect(close(got.face.box, want.face.box) && close(got.face.eyes[0].x, want.face.eyes[0].x) && close(got.face.mouth.y, want.face.mouth.y) && got.seenAt == want.seenAt)
       }
     }
+  }
+
+  @Test func `gives each guest in a mix what the print does`() {
+    for c in core.seating {
+      let tracker = FaceTracker(following: c.followed.map { TrackedFace(id: $0.id, seat: $0.seat, face: $0.face, seenAt: $0.seenAt) })
+      #expect(tracker.seated(c.faces).map(\.seat) == c.seated.map(\.seat))
+    }
+    for c in core.wearing { #expect(PropsWorn(c.prop, mix: c.mix).wears(c.seat, index: c.index, shot: c.shot) == c.wears) }
   }
 
   @Test func `plans the same pose ideas`() {

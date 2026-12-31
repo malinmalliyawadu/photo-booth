@@ -6,6 +6,7 @@ import {
   faceAxes,
   facesFromDetections,
   parseFaces,
+  seatFaces,
   trackFaces,
   type DetectedFace,
   type Face,
@@ -187,6 +188,55 @@ describe("trackFaces", () => {
     const seen: TrackedFace[] = trackFaces([], [FACE], 0, next);
     expect(trackFaces(seen, [], FACE_GRACE_MS - 1, next)).toEqual(seen);
     expect(trackFaces(seen, [], FACE_GRACE_MS, next)).toEqual([]);
+  });
+});
+
+describe("seats", () => {
+  const ids = () => {
+    let n = 0;
+    return () => ++n;
+  };
+  const left = at(FACE, -0.3);
+  const right = at(FACE, 0.3);
+
+  it("seats the guests from the frame's left, and keeps them there as they cross", () => {
+    const next = ids();
+    let followed = trackFaces([], [left, FACE, right], 0, next);
+    expect(followed.map((t) => t.seat)).toEqual([0, 1, 2]);
+    // The first two change places, a step at a time and one nearer the camera's top.
+    for (let n = 1; n <= 10; n++) {
+      const found = [at(left, 0.03 * n, -0.2 * Math.sin((n * Math.PI) / 10)), at(FACE, -0.03 * n, 0.2 * Math.sin((n * Math.PI) / 10)), right];
+      followed = trackFaces(followed, found.sort((a, b) => a.box.x - b.box.x), n * 50, next);
+    }
+    const seated = seatFaces([left, FACE, right], followed);
+    expect(seated.map((f) => f.seat)).toEqual([1, 0, 2]);
+  });
+
+  it("gives a guest who looked away their own seat back, and moves nobody else", () => {
+    const next = ids();
+    const all = trackFaces([], [left, FACE, right], 0, next);
+    const without = trackFaces(all, [left, right], 1000, next);
+    expect(without.map((t) => t.seat)).toEqual([0, 2]);
+    const back = trackFaces(without, [left, FACE, right], 1050, next);
+    expect(back.find((t) => t.face.box.x === FACE.box.x)?.seat).toBe(1);
+  });
+
+  it("does not hand a seat to someone new while its guest is only missed for a moment", () => {
+    const next = ids();
+    const first = trackFaces([], [left], 0, next);
+    expect(trackFaces(first, [right], 50, next).map((t) => t.seat)).toEqual([0, 1]);
+  });
+
+  it("seats a photo's faces by who was followed there, and the rest in what is free", () => {
+    const next = ids();
+    const followed = trackFaces(trackFaces([], [FACE], 0, next), [FACE, right], 50, next);
+    expect(seatFaces([left, at(FACE, 0.02), right], followed).map((f) => f.seat)).toEqual([2, 0, 1]);
+    expect(seatFaces([left, FACE, right], []).map((f) => f.seat)).toEqual([0, 1, 2]);
+  });
+
+  it("travel with the photo, and one that makes no sense costs only itself", () => {
+    expect(parseFaces([{ ...FACE, seat: 3 }])).toEqual([{ ...FACE, seat: 3 }]);
+    for (const seat of [-1, 1.5, "2", 1e9, null]) expect(parseFaces([{ ...FACE, seat }])).toEqual([FACE]);
   });
 });
 

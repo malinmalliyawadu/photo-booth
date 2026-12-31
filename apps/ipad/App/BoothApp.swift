@@ -58,7 +58,7 @@ struct KioskView: View {
       .task { await FrameMeter.shared?.walk(model) }
     #endif
     // The address may have been changed in Settings meanwhile.
-    .onChange(of: phase) { _, now in if now == .active { model.readAddress() } }
+    .onChange(of: phase) { _, now in if now == .active { model.readAddress() } else { model.capture.lightsDown() } }
   }
 
   @ViewBuilder private func screen(_ s: Snapshot) -> some View {

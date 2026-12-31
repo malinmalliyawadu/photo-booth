@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { cssFilter, poseById, poseImageUrl, type CameraMode } from "@booth/core";
+import { cssFilter, poseById, poseImageUrl, wearing, type CameraMode } from "@booth/core";
 import type { SessionView, TemplateSummary } from "@booth/db";
 import { CoveredPhoto, sessionPhotos } from "@/components/composite";
 import { CameraPreview } from "../camera-preview";
@@ -79,7 +79,7 @@ export function LiveScreen({
       data-mirrored={session.mirrored}
     >
       <div className="absolute inset-0">
-        <CameraPreview cameraMode={cameraMode} camera={camera} finder={finder} slots={template.slots} shot={session.shot} prop={session.prop} look={look} videoRef={video} />
+        <CameraPreview cameraMode={cameraMode} camera={camera} finder={finder} slots={template.slots} shot={session.shot} prop={wearing(session, session.shot)} look={look} videoRef={video} />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(13,10,15,0.6)_0%,rgba(13,10,15,0)_28%,rgba(13,10,15,0)_62%,rgba(13,10,15,0.8)_100%)]" />
       </div>
 
@@ -159,7 +159,7 @@ export function LiveScreen({
                 style={{ transform: `rotate(${n % 2 ? -1.5 : 1.5}deg)` }}
               >
                 <div className="relative h-full w-full overflow-hidden">
-                  <CoveredPhoto photo={photos[n]} box={THUMB_BOX} look={look} prop={session.prop} mirrored={session.mirrored} />
+                  <CoveredPhoto photo={photos[n]} box={THUMB_BOX} look={look} prop={wearing(session, n)} mirrored={session.mirrored} />
                 </div>
               </div>
             ) : (

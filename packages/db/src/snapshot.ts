@@ -13,6 +13,7 @@ import {
   type Phase,
   type PoseId,
   type PrintStatus,
+  type PropChoice,
   type PropId,
   type Slot,
 } from "@booth/core";
@@ -95,8 +96,10 @@ export interface SessionView {
   number: number;
   templateId: string;
   filter: FilterId;
-  /** What every face in the photos wears. */
-  prop: PropId;
+  /** What the faces in the photos wear. */
+  prop: PropChoice;
+  /** A deal for each photo when `prop` is "mix", else null; left out, as the faces are, once the JPEGs are made. */
+  mix: PropId[][] | null;
   /** The photos are drawn flipped, the way the mirror showed the guest. */
   mirrored: boolean;
   /** One pose idea per shot, shown while counting down; null when the guests wanted none. */
@@ -232,6 +235,7 @@ function toView(row: SessionRow, shotRows: ShotRow[]): SessionView {
     templateId: row.templateId,
     filter: row.filter,
     prop: row.prop,
+    mix: row.webPath === null ? row.mix : null,
     mirrored: row.mirrored,
     poses: row.poses,
     guestName: row.guestName,

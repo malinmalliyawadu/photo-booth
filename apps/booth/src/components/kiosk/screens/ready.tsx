@@ -3,11 +3,11 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, Shuffle, Sparkles } from "lucide-react";
-import { planPoses, poseById, poseImageUrl, propById, propChoices, type CameraMode, type PoseId, type PropId } from "@booth/core";
+import { planPoses, poseById, poseImageUrl, NO_PROPS, wearing, type CameraMode, type PoseId, type PropId, type PropsWorn } from "@booth/core";
 import type { TemplateSummary } from "@booth/db";
 import { Grain, Spotlight } from "@/components/chrome";
 import { CameraPreview } from "../camera-preview";
-import { PropSwatch, PropTile } from "../choice";
+import { PropGrid, PropSwatch, mixLine } from "../choice";
 import type { FaceFinder } from "../face-finder";
 import { GuestTagLine } from "../guest-tag";
 import { FilmProgress, type Progress } from "../progress";
@@ -61,12 +61,11 @@ export function ReadyScreen({
   progress: Progress;
   busy: boolean;
   error: string | null;
-  onStart: (prop: PropId | undefined, poses: PoseId[] | null, guest: { code: string; name: string | null } | null) => void;
+  onStart: (props: PropsWorn | undefined, poses: PoseId[] | null, guest: { code: string; name: string | null } | null) => void;
   onBack: () => void;
 }) {
-  const choices = props ? propChoices(props) : [];
   // The first prop on, so the guests see what this is the moment they arrive.
-  const [prop, setProp] = useState<PropId>(choices[1] ?? choices[0] ?? "none");
+  const [worn, setWorn] = useState<PropsWorn>(props?.[0] ? { prop: props[0], mix: null } : NO_PROPS);
   const [ideas, setIdeas] = useState(false);
 
   const video = useRef<HTMLVideoElement>(null);
@@ -89,7 +88,7 @@ export function ReadyScreen({
   const counting = cameraMode === "ipad" && finder !== null;
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden px-12 pt-safe-8 pb-safe-8" data-testid="ready" data-prop={props ? prop : undefined} data-ideas={ideas}>
+    <div className="relative flex h-dvh flex-col overflow-hidden px-12 pt-safe-8 pb-safe-8" data-testid="ready" data-prop={props ? worn.prop : undefined} data-ideas={ideas}>
       <Spotlight />
       <Grain />
       <header className="relative flex items-center justify-between gap-6">
@@ -121,7 +120,7 @@ export function ReadyScreen({
               finder={finder}
               slots={template.slots}
               shot={1}
-              prop={props ? prop : "none"}
+              prop={props ? wearing(worn, 1) : "none"}
               look="none"
               videoRef={video}
               onPeople={poseIdeas ? seen : undefined}
@@ -181,14 +180,10 @@ export function ReadyScreen({
         </div>
         {props && (
           <div className="card flex min-h-0 animate-rise flex-col p-3" style={{ animationDelay: "120ms" }}>
-            <p className="px-3 pt-2 pb-3 text-lg text-ivory-soft">Everyone in the photo wears them. You can change them after.</p>
-            <div role="radiogroup" aria-label="Props" data-testid="prop-choices" className="grid min-h-0 grid-cols-7 content-start gap-1 overflow-y-auto landscape:grid-cols-4">
-              {choices.map((id) => (
-                <PropTile key={id} selected={prop === id} label={propById(id).name} testId={`prop-${id}`} onClick={() => setProp(id)}>
-                  <PropSwatch prop={id} />
-                </PropTile>
-              ))}
-            </div>
+            <p className="px-3 pt-2 pb-3 text-lg text-ivory-soft">
+              {worn.prop === "mix" ? mixLine(template.shotCount) : "Everyone in the photo wears them. You can change them after."}
+            </p>
+            <PropGrid offered={props} shots={template.shotCount} worn={worn} testId="prop-choices" onPick={setWorn} swatch={(id) => <PropSwatch prop={id} />} />
           </div>
         )}
       </div>
@@ -214,7 +209,7 @@ export function ReadyScreen({
         )}
         <button
           type="button"
-          onClick={() => onStart(props ? prop : undefined, poseIdeas && ideas ? plan.poses : null, tagOf(tag))}
+          onClick={() => onStart(props ? worn : undefined, poseIdeas && ideas ? plan.poses : null, tagOf(tag))}
           className="tap"
           disabled={busy}
           data-testid="start"

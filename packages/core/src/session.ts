@@ -41,7 +41,7 @@
  */
 
 import { DEFAULT_FILTER, type FilterId } from "./filters";
-import { DEFAULT_PROP, type PropId } from "./props";
+import { NO_PROPS, fitsShots, type PropChoice, type PropId, type PropsWorn } from "./props";
 
 export type Phase =
   | "countdown"
@@ -81,8 +81,10 @@ export interface SessionState {
   reason: string | null;
   /** The look on the photos, chosen on the review screen; the camera's colours until then. */
   filter: FilterId;
-  /** What every face in the photos wears: picked before posing, changeable on the review screen. */
-  prop: PropId;
+  /** What the faces in the photos wear: picked before posing, changeable on the review screen. */
+  prop: PropChoice;
+  /** A deal for each photo when `prop` is "mix", else null (`PropsWorn`). */
+  mix: PropId[][] | null;
   /** The photos drawn flipped, the way the mirror showed the guest; chosen on the review screen. */
   mirrored: boolean;
   /**
@@ -102,7 +104,7 @@ export type SessionEvent =
   /** Every photo again, or with `shot` just that one. */
   | { type: "retake"; shot?: number }
   | { type: "filter_chosen"; filter: FilterId }
-  | { type: "prop_chosen"; prop: PropId }
+  | { type: "prop_chosen"; props: PropsWorn }
   | { type: "mirror_chosen"; mirrored: boolean }
   /** A guest tapped the review or the QR screen as its timeout drew near: more time. */
   | { type: "still_here" }
@@ -192,7 +194,7 @@ export function isActivePhase(phase: Phase): boolean {
 }
 
 export function beginSession(
-  input: { shotCount: number; countdownSeconds: number; filter?: FilterId; prop?: PropId },
+  input: { shotCount: number; countdownSeconds: number; filter?: FilterId; props?: PropsWorn },
   now: Date,
 ): { state: SessionState; effects: Effect[] } {
   if (!Number.isInteger(input.shotCount) || input.shotCount < 1) {
@@ -210,7 +212,7 @@ export function beginSession(
     print: null,
     reason: null,
     filter: input.filter ?? DEFAULT_FILTER,
-    prop: input.prop ?? DEFAULT_PROP,
+    ...(input.props ?? NO_PROPS),
     mirrored: false,
     redo: false,
   };
@@ -282,7 +284,8 @@ export function transition(state: SessionState, event: SessionEvent, now: Date):
 
     case "prop_chosen": {
       if (state.phase !== "review") return refuse(`props chosen in ${describe(state)}`);
-      return ok({ ...state, prop: event.prop }, []);
+      if (!fitsShots(event.props, state.shotCount)) return refuse(`a mix for ${event.props.mix?.length} photos in ${describe(state)}`);
+      return ok({ ...state, ...event.props }, []);
     }
 
     case "mirror_chosen": {

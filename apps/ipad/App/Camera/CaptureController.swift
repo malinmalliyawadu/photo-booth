@@ -1,11 +1,12 @@
 import BoothKit
 import Foundation
 import Observation
+import os
 
 /// Takes the photos in iPad mode. It does what `CapturePlanner` says of each
-/// snapshot: waits for the countdown's zero, lights the screen, takes the
-/// photo, finds the faces in it, and hands it over once the session is
-/// waiting for it.
+/// snapshot: waits for the countdown's zero, lights the screen, takes a short
+/// burst, keeps the frame with the fewest blinks, and hands it over with the
+/// faces in it once the session is waiting for it.
 @Observable
 final class CaptureController {
   enum Flash { case off, on, fading }
@@ -25,7 +26,11 @@ final class CaptureController {
     case failed(String)
   }
 
+  private static let log = Logger(subsystem: "photo.booth", category: "capture")
+
   @ObservationIgnored private let camera: BoothCamera
+  @ObservationIgnored private let follower: FaceFollower
+  @ObservationIgnored private let light = ScreenLight()
   @ObservationIgnored private var planner = CapturePlanner()
   @ObservationIgnored private var view: CaptureView?
   @ObservationIgnored private var taken: Taken?
@@ -34,15 +39,27 @@ final class CaptureController {
   @ObservationIgnored private var clock = BoothClock()
   @ObservationIgnored private var client: BoothClient?
 
-  init(camera: BoothCamera) { self.camera = camera }
+  init(camera: BoothCamera, follower: FaceFollower) {
+    self.camera = camera
+    self.follower = follower
+  }
 
   /// Call with every snapshot; `view` is nil when the iPad is not the camera or nobody is posing.
   func follow(_ view: CaptureView?, clock: BoothClock, client: BoothClient?) {
     self.view = view
     self.clock = clock
     self.client = client
-    if view == nil { error = nil }
+    if view == nil {
+      error = nil
+      lightsDown()
+    }
     step()
+  }
+
+  /// The flash is over, or the app is leaving the screen, which must not keep the iPad at full brightness.
+  func lightsDown() {
+    light.down()
+    if flash == .on { flash = .fading }
   }
 
   private func step() {
@@ -74,22 +91,36 @@ final class CaptureController {
 
   private func take(_ episode: CaptureEpisode) async {
     flash = .on
-    var next: Taken
+    light.up()
+    let next: Taken
     do {
       try? await Task.sleep(for: Self.flashLead)
-      let jpeg = try await readyCamera().photo()
-      next = .photo(jpeg, faces: nil)
+      let engine = try await readyCamera()
+      await engine.settle()
+      let photos = try await Burst.take(from: engine) { self.lightsDown() }
       error = nil
+      next = await best(of: photos)
     } catch {
       next = .failed(error.localizedDescription)
       self.error = error.localizedDescription
     }
-    flash = .fading
-    // Looked for in the very photo that was taken, so the props sit where the guests were.
-    if case .photo(let jpeg, _) = next { next = .photo(jpeg, faces: await FaceFinder.faces(inJPEG: jpeg)) }
+    lightsDown()
     guard planner.frameTaken(episode) else { return }
     taken = next
     step()
+  }
+
+  /// The frame to keep, with the faces found in that very frame, so the props sit where the guests were, and each in the seat they were followed in.
+  private func best(of photos: [Data]) async -> Taken {
+    let seen = await withTaskGroup(of: (Int, SeenPhoto?).self) { group in
+      for (i, jpeg) in photos.enumerated() { group.addTask { (i, await FaceFinder.look(atJPEG: jpeg)) } }
+      var seen = [SeenPhoto?](repeating: nil, count: photos.count)
+      for await (i, photo) in group { seen[i] = photo }
+      return seen
+    }
+    let kept = bestFrame(seen.map { $0?.frame })
+    Self.log.info("Kept frame \(kept + 1, privacy: .public) of \(photos.count, privacy: .public)")
+    return .photo(photos[kept], faces: seen[kept].map { follower.seated($0.faces) })
   }
 
   private func readyCamera() async throws -> any CameraEngine {

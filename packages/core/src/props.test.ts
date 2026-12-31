@@ -2,17 +2,25 @@ import { describe, expect, it } from "vitest";
 import type { Face } from "./faces";
 import {
   DEFAULT_PROP,
+  NO_PROPS,
   PROPS,
   PROP_IDS,
+  dealProps,
   faceCrop,
   isPropId,
   needsPropChoice,
   offeredProps,
+  offersMix,
+  parseProps,
   placeProp,
   placementBounds,
   propById,
   propChoices,
+  propFor,
   propImageUrl,
+  propsOffered,
+  sameProps,
+  wearing,
 } from "./props";
 
 /** A level face, 200 px wide on a 1000 × 1000 frame, its eyes at (500, 300). */
@@ -75,6 +83,78 @@ describe("what the booth offers", () => {
     expect(needsPropChoice([])).toBe(false);
     expect(needsPropChoice(["crown"])).toBe(true);
     expect(propChoices(["crown", "specs"])).toEqual(["none", "crown", "specs"]);
+  });
+});
+
+describe("a mix", () => {
+  const offered = offeredProps(["crown", "shades", "veil", "beard"]);
+
+  it("is there when there are two props to mix", () => {
+    expect(offersMix(["crown"])).toBe(false);
+    expect(offersMix(["crown", "shades"])).toBe(true);
+  });
+
+  /** The same run of numbers every time. */
+  const seeded = (n: number) => () => (n = (n * 16807) % 2147483647) / 2147483647;
+
+  it("deals every prop on offer once in every photo", () => {
+    for (const seed of [1, 7, 42, 1234]) {
+      const mix = dealProps(offered, 4, seeded(seed));
+      expect(mix).toHaveLength(4);
+      for (const deal of mix) expect([...deal].sort()).toEqual([...offered].sort());
+    }
+    expect(dealProps(["none", "crown"], 1, () => 0)).toEqual([["crown"]]);
+  });
+
+  it("gives nobody the same prop twice until the props run out", () => {
+    for (const seed of [1, 7, 42, 1234]) {
+      const mix = dealProps(offered, 4, seeded(seed));
+      for (let seat = 0; seat < offered.length; seat++) expect(new Set(mix.map((deal) => deal[seat])).size).toBe(4);
+    }
+    const [first, second, third] = dealProps(["crown", "shades"], 3, seeded(5));
+    expect(second).toEqual([...first!].reverse());
+    expect(third).toEqual(first);
+  });
+
+  it("dealt again, always changes the first guest's first, and still repeats nothing", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const first = dealProps(offered, 4, seeded(seed));
+      const again = dealProps(offered, 4, seeded(seed), first);
+      expect(again[0]![0]).not.toBe(first[0]![0]);
+      expect(new Set(again.map((deal) => deal[0])).size).toBe(4);
+    }
+  });
+
+  it("goes by the photo and the guest's seat, by their place in a photo without seats, and round again in a crowd", () => {
+    const worn = parseProps("mix", [["shades", "crown"], ["crown", "shades"]])!;
+    expect(propFor(wearing(worn, 1), { seat: 1 }, 0)).toBe("crown");
+    expect(propFor(wearing(worn, 2), { seat: 1 }, 0)).toBe("shades");
+    expect(propFor(wearing(worn, 1), {}, 0)).toBe("shades");
+    expect(propFor(wearing(worn, 1), { seat: 2 }, 0)).toBe("shades");
+    expect(propFor(wearing({ prop: "veil", mix: null }, 3), { seat: 5 }, 3)).toBe("veil");
+    expect(propFor(wearing({ prop: "mix", mix: null }, 1), {}, 0)).toBe("none");
+  });
+
+  it("comes off the wire whole or not at all", () => {
+    expect(parseProps("crown", undefined)).toEqual({ prop: "crown", mix: null });
+    expect(parseProps("crown", [["shades", "veil"]])).toEqual({ prop: "crown", mix: null });
+    expect(parseProps("mix", [["shades", "veil"]])).toEqual({ prop: "mix", mix: [["shades", "veil"]] });
+    for (const mix of [undefined, null, [], [[]], [["crown"]], [["crown", "crown"]], [["crown", "none"]], [["crown", "fez"]], ["crown", "veil"], [["crown", "veil"], []]]) {
+      expect(parseProps("mix", mix)).toBeNull();
+    }
+    expect(parseProps("fez", null)).toBeNull();
+  });
+
+  it("is offered when all of it is", () => {
+    expect(propsOffered({ prop: "mix", mix: [["shades", "veil"]] }, offered)).toBe(true);
+    expect(propsOffered({ prop: "mix", mix: [["shades", "halo"]] }, offered)).toBe(false);
+    expect(propsOffered(NO_PROPS, [])).toBe(true);
+    expect(propsOffered({ prop: "halo", mix: null }, offered)).toBe(false);
+  });
+
+  it("is another choice when it is dealt again", () => {
+    expect(sameProps({ prop: "mix", mix: [["shades", "veil"]] }, { prop: "mix", mix: [["shades", "veil"]] })).toBe(true);
+    expect(sameProps({ prop: "mix", mix: [["shades", "veil"]] }, { prop: "mix", mix: [["veil", "shades"]] })).toBe(false);
   });
 });
 

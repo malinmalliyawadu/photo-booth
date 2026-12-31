@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_PROP, guestCode, guestCodes, guestName, isPoseId, isPropId, type PoseId } from "@booth/core";
+import { NO_PROPS, guestCode, guestCodes, guestName, isPoseId, parseProps, type PoseId } from "@booth/core";
 import { startSession, type GuestTag } from "@booth/db";
 import { errorResponse, readJson } from "@/lib/api";
 
@@ -13,12 +13,12 @@ import { errorResponse, readJson } from "@/lib/api";
  */
 export async function POST(request: Request) {
   try {
-    const body = await readJson<{ templateId?: unknown; prop?: unknown; poses?: unknown; guest?: unknown }>(request);
+    const body = await readJson<{ templateId?: unknown; prop?: unknown; mix?: unknown; poses?: unknown; guest?: unknown }>(request);
     if (typeof body.templateId !== "string") {
       return NextResponse.json({ error: "templateId is required" }, { status: 400 });
     }
-    const prop = body.prop ?? DEFAULT_PROP;
-    if (!isPropId(prop)) return NextResponse.json({ error: "Unknown props" }, { status: 400 });
+    const props = parseProps(body.prop ?? NO_PROPS.prop, body.mix);
+    if (!props) return NextResponse.json({ error: "Unknown props" }, { status: 400 });
     let poses: PoseId[] | null = null;
     if (body.poses != null) {
       if (!Array.isArray(body.poses) || !body.poses.every(isPoseId)) {
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
       }
       poses = body.poses;
     }
-    const row = await startSession(body.templateId, prop, poses, guestTag(body.guest));
+    const row = await startSession(body.templateId, props, poses, guestTag(body.guest));
     return NextResponse.json({ id: row.id, number: row.number }, { status: 201 });
   } catch (err) {
     return errorResponse(err);

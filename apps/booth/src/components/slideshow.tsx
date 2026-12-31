@@ -62,7 +62,7 @@ export function Slideshow({ initial }: { initial: Snapshot }) {
               photos={sessionPhotos(current.shots)}
               composed={current.webUrl}
               filter={current.filter}
-              prop={current.prop}
+              worn={current}
               mirrored={current.mirrored}
               fit
               mat

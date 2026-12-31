@@ -68,6 +68,18 @@ struct KioskTests {
     #expect(KioskState.progress(s, at: .review) == (2, 3))
   }
 
+  @Test func `a mix gives each guest another prop in every photo, and again changes the first`() {
+    let offered = ["crown", "shades", "veil"]
+    var worn = PropsWorn.dealt(offered + [Prop.none], shots: 3)
+    for _ in 0..<50 {
+      #expect(worn.isMix && worn.mix?.map { $0.sorted() } == [offered, offered, offered])
+      for seat in 0..<3 { #expect(Set((1...3).map { worn.wears(seat, index: 0, shot: $0) }).count == 3) }
+      let next = PropsWorn.dealt(offered, shots: 3, after: worn)
+      #expect(next.mix?.first?.first != worn.mix?.first?.first)
+      worn = next
+    }
+  }
+
   @Test func `another camera has no props to try`() throws {
     var s = try snapshot()
     s.booth.cameraMode = "fake"

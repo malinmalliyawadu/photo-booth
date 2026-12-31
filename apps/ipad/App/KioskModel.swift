@@ -30,9 +30,10 @@ final class KioskModel {
   @ObservationIgnored private var askedToStay: Date?
 
   init() {
-    capture = CaptureController(camera: camera)
+    capture = CaptureController(camera: camera, follower: follower)
     Artwork.warmUp()
     Task.detached(priority: .userInitiated) { LivePainter.warmUp() }
+    Task { await FaceFinder.warmUp() }
     readAddress()
   }
 
@@ -177,12 +178,13 @@ final class KioskModel {
     struct Guest: Encodable, Sendable { let code: String, name: String? }
     let templateId: String
     var prop: String?
+    var mix: [[String]]?
     var poses: [String]?
     var guest: Guest?
   }
 
-  func start(_ template: String, prop: String? = nil, poses: [String]? = nil, guest: (code: String, name: String?)? = nil) async {
-    await command("/api/sessions", Start(templateId: template, prop: prop, poses: poses, guest: guest.map { .init(code: $0.code, name: $0.name) }))
+  func start(_ template: String, props: PropsWorn? = nil, poses: [String]? = nil, guest: (code: String, name: String?)? = nil) async {
+    await command("/api/sessions", Start(templateId: template, prop: props?.prop, mix: props?.mix, poses: poses, guest: guest.map { .init(code: $0.code, name: $0.name) }))
   }
 
   /// One of a session's commands. True when the booth took it.

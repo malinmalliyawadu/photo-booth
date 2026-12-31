@@ -1,6 +1,6 @@
 /**
  * The face props: a crown, glasses, a moustache, worn by every face in
- * the photos. Like the look, a prop is a choice on the session, never a
+ * the photos, or a mix with a different one on each guest. Like the look, a prop is a choice on the session, never a
  * change to the files: each shot keeps the faces the kiosk found in it
  * (`faces.ts`), and wherever the photos are drawn the prop is drawn on
  * those faces from the same geometry. The kiosk does it in the browser,
@@ -13,21 +13,47 @@
  */
 import type { Crop } from "./viewfinder";
 import { faceAxes, type Face } from "./faces";
-import { BOW_TIE, BUNNY_EARS, CROWN, FLOWERS, HALO, HEARTS, MASK, MOUSTACHE, PARTY_HAT, SPECS, TIARA, TOP_HAT, type Art } from "./prop-art";
+import {
+  BEARD,
+  BOW_TIE,
+  BUNNY_EARS,
+  CAT_EARS,
+  COWBOY_HAT,
+  CROWN,
+  FLOWERS,
+  HALO,
+  HEARTS,
+  LIPS,
+  MASK,
+  MOUSTACHE,
+  PARTY_HAT,
+  SHADES,
+  SPECS,
+  TIARA,
+  TOP_HAT,
+  VEIL,
+  type Art,
+} from "./prop-art";
 
 export type PropId =
   | "none"
   | "crown"
   | "tiara"
   | "flowers"
+  | "veil"
   | "halo"
   | "tophat"
+  | "cowboy"
   | "partyhat"
   | "bunny"
+  | "cat"
   | "hearts"
+  | "shades"
   | "specs"
   | "mask"
   | "moustache"
+  | "beard"
+  | "lips"
   | "bowtie";
 
 export interface Fit {
@@ -58,14 +84,20 @@ export const PROPS: readonly Prop[] = [
   { id: "crown", name: "Crown", art: CROWN, fit: { to: "eyes", offset: { x: 0, y: -0.37 }, width: 0.86, pin: { x: 0.5, y: 0.94 } } },
   { id: "tiara", name: "Tiara", art: TIARA, fit: { to: "eyes", offset: { x: 0, y: -0.4 }, width: 0.95, pin: { x: 0.5, y: 0.9 } } },
   { id: "flowers", name: "Flowers", art: FLOWERS, fit: { to: "eyes", offset: { x: 0, y: -0.4 }, width: 1.45, pin: { x: 0.5, y: 0.6 } } },
+  { id: "veil", name: "Veil", art: VEIL, fit: { to: "eyes", offset: { x: 0, y: -0.52 }, width: 1.95, pin: { x: 0.5, y: 0.13 } } },
   { id: "halo", name: "Halo", art: HALO, fit: { to: "eyes", offset: { x: 0, y: -0.9 }, width: 0.9, pin: { x: 0.5, y: 0.5 } } },
   { id: "tophat", name: "Top hat", art: TOP_HAT, fit: { to: "eyes", offset: { x: 0, y: -0.37 }, width: 1.15, pin: { x: 0.5, y: 0.88 } } },
+  { id: "cowboy", name: "Cowboy", art: COWBOY_HAT, fit: { to: "eyes", offset: { x: 0, y: -0.3 }, width: 1.75, pin: { x: 0.5, y: 0.88 } } },
   { id: "partyhat", name: "Party hat", art: PARTY_HAT, fit: { to: "eyes", offset: { x: 0, y: -0.38 }, width: 0.8, pin: { x: 0.5, y: 0.9 } } },
   { id: "bunny", name: "Bunny ears", art: BUNNY_EARS, fit: { to: "eyes", offset: { x: 0, y: -0.6 }, width: 1.5, pin: { x: 0.5, y: 0.72 } } },
+  { id: "cat", name: "Cat ears", art: CAT_EARS, fit: { to: "eyes", offset: { x: 0, y: -0.5 }, width: 1.2, pin: { x: 0.5, y: 0.62 } } },
   { id: "hearts", name: "Hearts", art: HEARTS, fit: { to: "eyes", offset: { x: 0, y: 0.02 }, width: 0.98, pin: { x: 0.5, y: 0.48 } } },
+  { id: "shades", name: "Shades", art: SHADES, fit: { to: "eyes", offset: { x: 0, y: 0.02 }, width: 1.0, pin: { x: 0.5, y: 0.44 } } },
   { id: "specs", name: "Specs", art: SPECS, fit: { to: "eyes", offset: { x: 0, y: 0 }, width: 0.98, pin: { x: 0.5, y: 0.52 } } },
   { id: "mask", name: "Mask", art: MASK, fit: { to: "eyes", offset: { x: 0, y: 0 }, width: 1.05, pin: { x: 0.5, y: 0.46 } } },
   { id: "moustache", name: "Moustache", art: MOUSTACHE, fit: { to: "mouth", offset: { x: 0, y: -0.1 }, width: 0.64, pin: { x: 0.5, y: 0.4 } } },
+  { id: "beard", name: "Beard", art: BEARD, fit: { to: "mouth", offset: { x: 0, y: 0 }, width: 1.12, pin: { x: 0.5, y: 0.41 } } },
+  { id: "lips", name: "Lips", art: LIPS, fit: { to: "mouth", offset: { x: 0, y: 0 }, width: 0.44, pin: { x: 0.5, y: 0.5 } } },
   { id: "bowtie", name: "Bow tie", art: BOW_TIE, fit: { to: "mouth", offset: { x: 0, y: 0.5 }, width: 0.85, pin: { x: 0.5, y: 0.5 } } },
 ];
 
@@ -104,6 +136,108 @@ export function needsPropChoice(offered: readonly PropId[]): boolean {
 /** The kiosk's chips: no props first, then each on offer. */
 export function propChoices(offered: readonly PropId[]): PropId[] {
   return [DEFAULT_PROP, ...offered.filter((id) => id !== DEFAULT_PROP)];
+}
+
+/**
+ * What a session wears: one prop on everybody, or "mix", which gives
+ * each guest their own, and another in every photo. "mix" is not in the
+ * catalogue, because it is nothing to draw and nothing for the attendant
+ * to switch on: it is there when two or more props are (`offersMix`).
+ */
+export type PropChoice = PropId | "mix";
+
+export interface PropsWorn {
+  prop: PropChoice;
+  /**
+   * For a mix, a deal for each photo: the props in the order they were
+   * dealt. A guest wears the one at their seat (`Face.seat`), round again
+   * past the end. Stored rather than a seed, so a change in Setup never
+   * changes a session, and all dealt at the start, so what the guests
+   * see in a photo's countdown is what is printed.
+   */
+  mix: PropId[][] | null;
+}
+
+export const NO_PROPS: PropsWorn = { prop: DEFAULT_PROP, mix: null };
+
+/** What one photo's faces are drawn in: the one prop, or that photo's deal. */
+export type Wearing = PropId | readonly PropId[];
+
+export function wearing({ prop, mix }: PropsWorn, shot: number): Wearing {
+  if (prop !== "mix") return prop;
+  return mix?.length ? mix[(shot - 1) % mix.length]! : [];
+}
+
+/** What one face wears; `index` is its place in the photo, for a face with no seat. */
+export function propFor(worn: Wearing, face: Pick<Face, "seat">, index: number): PropId {
+  if (typeof worn === "string") return worn;
+  return worn.length === 0 ? DEFAULT_PROP : worn[(face.seat ?? index) % worn.length]!;
+}
+
+export function offersMix(offered: readonly PropId[]): boolean {
+  return offered.length > 1;
+}
+
+/**
+ * A deal for each of `shots` photos: the props on offer shuffled, and
+ * for every photo after the first turned round the guests by a different
+ * amount at random, so nobody wears the same one twice until the props
+ * run out. Dealt again (`before`), the first guest's first always
+ * changes, so a tap never seems to do nothing. `random` is 0 up to 1, as
+ * Math.random gives.
+ */
+export function dealProps(offered: readonly PropId[], shots: number, random: () => number, before: PropsWorn["mix"] = null): PropId[][] {
+  const deal = shuffled(offered.filter((id) => id !== DEFAULT_PROP), random);
+  const turns = shuffled(deal.map((_, i) => i), random);
+  const again = deal.length > 1 && before?.[0]?.[0] === deal[turns[0]!] ? 1 : 0;
+  return Array.from({ length: shots }, (_, shot) => {
+    const turn = turns[shot % turns.length]! + again;
+    return deal.map((_, seat) => deal[(seat + turn) % deal.length]!);
+  });
+}
+
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * Props from the wire: a prop alone, or "mix" with two or more different
+ * ones dealt for each photo. Null for anything else. How many photos
+ * there are is the session's to check (`fitsShots`).
+ */
+export function parseProps(prop: unknown, mix: unknown): PropsWorn | null {
+  if (prop !== "mix") return isPropId(prop) ? { prop, mix: null } : null;
+  if (!Array.isArray(mix) || mix.length === 0 || !mix.every(isDeal)) return null;
+  return { prop, mix };
+}
+
+function isDeal(value: unknown): value is PropId[] {
+  return Array.isArray(value) && value.length > 1 && value.every(isPropId) && !value.includes(DEFAULT_PROP) && new Set(value).size === value.length;
+}
+
+/** Whether a mix has a deal for every photo; anything else fits any layout. */
+export function fitsShots({ mix }: PropsWorn, shotCount: number): boolean {
+  return mix === null || mix.length === shotCount;
+}
+
+/** Whether the booth offers everything in it; no props is always a choice. */
+export function propsOffered({ prop, mix }: PropsWorn, offered: readonly PropId[]): boolean {
+  if (prop === "mix") return mix !== null && mix.flat().every((id) => offered.includes(id));
+  return prop === DEFAULT_PROP || offered.includes(prop);
+}
+
+export function sameProps(a: PropsWorn, b: PropsWorn): boolean {
+  return a.prop === b.prop && (a.mix ?? []).join() === (b.mix ?? []).join();
+}
+
+/** What the attendant's list calls it. */
+export function propsName(prop: PropChoice): string {
+  return prop === "mix" ? "Mix of props" : propById(prop).name;
 }
 
 /**

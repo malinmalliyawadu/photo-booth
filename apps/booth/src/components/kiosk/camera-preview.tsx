@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useRef, useState, type RefObject } from "react";
 import { Camera } from "lucide-react";
-import type { CameraMode, PropId, Size, Slot } from "@booth/core";
+import type { CameraMode, Size, Slot, Wearing } from "@booth/core";
 import type { FaceFinder } from "./face-finder";
 import { LiveCamera } from "./live-camera";
 import type { IpadCamera } from "./use-ipad-camera";
@@ -38,7 +38,7 @@ export function CameraPreview({
   finder: FaceFinder | null;
   slots: readonly Slot[];
   shot: number;
-  prop: PropId;
+  prop: Wearing;
   look: string;
   /** The iPad's video element, for a screen that reads frames from it. */
   videoRef?: RefObject<HTMLVideoElement | null>;

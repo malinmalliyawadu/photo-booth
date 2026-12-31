@@ -184,48 +184,91 @@ struct Choice<Swatch: View>: View {
   }
 }
 
-/// A prop's swatch: wide enough that four rows of them fit beside the viewfinder.
+/// A prop's swatch: wide enough that four rows of five, the whole catalogue, fit beside the viewfinder.
 enum PropTile {
   static let aspect = 1.55
   /// Face widths across, far enough back for the halo and the bow tie.
   static let zoom = 3.5
 }
 
-/// The props as a grid of tiles, each with a swatch.
+/// The props as a grid of tiles, each with a swatch: none, a mix when there
+/// are two to mix, then each on offer. A tap on the mix deals it, and another
+/// deals it again.
 struct PropGrid<Swatch: View>: View {
   let choices: [Prop]
-  let chosen: String
-  let onPick: (String) -> Void
+  /// How many photos the layout takes: a mix is dealt for each.
+  let shots: Int
+  let worn: PropsWorn
+  let onPick: (PropsWorn) -> Void
   @ViewBuilder var swatch: (Prop) -> Swatch
   @Environment(\.screen) private var screen
 
+  private var wearable: [String] { choices.map(\.id).filter { $0 != Prop.none } }
+
   var body: some View {
-    let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 4, alignment: .top), count: screen.isPortrait ? 7 : 4)
+    let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 4, alignment: .top), count: screen.isPortrait ? 7 : 5)
     LazyVGrid(columns: columns, spacing: 4) {
       ForEach(choices) { prop in
-        let on = chosen == prop.id
-        Button {
-          onPick(prop.id)
-        } label: {
-          VStack(spacing: 6) {
-            Color.clear.aspectRatio(PropTile.aspect, contentMode: .fit).overlay { swatch(prop) }.clipShape(.rect(cornerRadius: 14))
-            Text(prop.name)
-              .font(.callout.weight(.semibold))
-              .multilineTextAlignment(.center)
-              .lineLimit(2)
-              .minimumScaleFactor(0.85)
-          }
-          .padding(6)
-          .frame(maxWidth: .infinity)
-          .chosen(on)
+        tile(prop.id, prop.name) { onPick(PropsWorn(prop.id)) } swatch: { swatch(prop) }
+        if prop.id == Prop.none, wearable.count > 1 {
+          tile(PropsWorn.mixed, "Mix") { onPick(.dealt(wearable, shots: shots, after: worn)) } swatch: { MixSwatch(props: wearable, again: worn.isMix) }
+            .accessibilityHint(worn.isMix ? "Deals the props again" : "Gives everyone a different one")
         }
-        .buttonStyle(.press())
-        .accessibilityLabel(prop.name)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("prop-\(prop.id)")
       }
     }
   }
+
+  private func tile(_ id: String, _ name: String, pick: @escaping () -> Void, @ViewBuilder swatch: () -> some View) -> some View {
+    let on = worn.prop == id
+    return Button(action: pick) {
+      VStack(spacing: 6) {
+        Color.clear.aspectRatio(PropTile.aspect, contentMode: .fit).overlay { swatch() }.clipShape(.rect(cornerRadius: 14))
+        Text(name)
+          .font(.callout.weight(.semibold))
+          // One line, a little smaller if it must be, so every row fits.
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
+      }
+      .padding(6)
+      .frame(maxWidth: .infinity)
+      .chosen(on)
+    }
+    .buttonStyle(.press())
+    .accessibilityLabel(name)
+    .accessibilityAddTraits(on ? .isSelected : [])
+    .accessibilityIdentifier("prop-\(id)")
+  }
+}
+
+/// Three of the props on offer from across the catalogue, for the tile that mixes them.
+private struct MixSwatch: View {
+  let props: [String]
+  /// Already on: another tap deals them again.
+  let again: Bool
+
+  var body: some View {
+    let some = props.count < 3 ? props : [props[0], props[props.count / 2], props[props.count - 1]]
+    GeometryReader { space in
+      ForEach(Array(some.enumerated()), id: \.element) { i, id in
+        if let art = Artwork.prop(id) {
+          Image(uiImage: art).resizable().scaledToFit()
+            .frame(width: space.size.width * 0.46, height: space.size.height * 0.46)
+            .position(x: space.size.width * [0.27, 0.73, 0.32][i], y: space.size.height * [0.3, 0.3, 0.72][i])
+        }
+      }
+    }
+    .overlay(alignment: .bottomTrailing) {
+      if again {
+        Image(systemName: "shuffle").font(.caption2.weight(.bold)).foregroundStyle(Color.velvet)
+          .padding(4).background(Color.gold, in: .circle).padding(3)
+      }
+    }
+  }
+}
+
+/// What the props panel says of a mix.
+func mixLine(shots: Int) -> String {
+  "\(shots == 1 ? "A different one for each of you." : "A new one for each of you in every photo.") Tap Mix again to swap them round."
 }
 
 /// A prop's artwork on its own, when there is no face to show it on.

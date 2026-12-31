@@ -10,6 +10,7 @@ import {
   type SessionEvent,
   type SessionState,
 } from "./session";
+import type { PropId } from "./props";
 
 const T0 = new Date("2027-03-20T19:00:00.000Z");
 const later = (ms: number) => new Date(T0.getTime() + ms);
@@ -487,28 +488,37 @@ describe("filter_chosen", () => {
 describe("prop_chosen", () => {
   it("starts with no props unless the guest picked some before posing", () => {
     expect(start().state.prop).toBe("none");
-    expect(beginSession({ shotCount: 1, countdownSeconds: 5, prop: "crown" }, T0).state.prop).toBe("crown");
+    expect(beginSession({ shotCount: 1, countdownSeconds: 5, props: { prop: "crown", mix: null } }, T0).state.prop).toBe("crown");
   });
 
   it("changes the props on the review screen, as often as the guest likes, with nothing to do", () => {
-    const once = step(reviewing(), { type: "prop_chosen", prop: "hearts" });
+    const once = step(reviewing(), { type: "prop_chosen", props: { prop: "hearts", mix: null } });
     expect(once.state.prop).toBe("hearts");
     expect(once.state.phase).toBe("review");
     expect(once.effects).toEqual([]);
-    expect(step(once.state, { type: "prop_chosen", prop: "none" }).state.prop).toBe("none");
+    expect(step(once.state, { type: "prop_chosen", props: { prop: "none", mix: null } }).state.prop).toBe("none");
   });
 
   it("is refused anywhere else: the guests pose through what they picked", () => {
     const { state } = start();
-    expect(transition(state, { type: "prop_chosen", prop: "crown" }, T0)).toMatchObject({ ok: false });
+    expect(transition(state, { type: "prop_chosen", props: { prop: "crown", mix: null } }, T0)).toMatchObject({ ok: false });
     const composing = step(reviewing(), { type: "accepted" }).state;
-    expect(transition(composing, { type: "prop_chosen", prop: "crown" }, T0)).toMatchObject({ ok: false });
+    expect(transition(composing, { type: "prop_chosen", props: { prop: "crown", mix: null } }, T0)).toMatchObject({ ok: false });
   });
 
   it("survives a retake and the rest of the session", () => {
-    const chosen = step(reviewing(), { type: "prop_chosen", prop: "tophat" }).state;
+    const chosen = step(reviewing(), { type: "prop_chosen", props: { prop: "tophat", mix: null } }).state;
     expect(step(chosen, { type: "retake" }).state.prop).toBe("tophat");
     expect(step(chosen, { type: "accepted" }).state.prop).toBe("tophat");
+  });
+
+  it("keeps a mix with its deals, one for each photo, and lets them go with the mix", () => {
+    const { shotCount } = reviewing();
+    const mix: PropId[][] = Array.from({ length: shotCount }, () => ["shades", "crown"]);
+    const mixed = step(reviewing(), { type: "prop_chosen", props: { prop: "mix", mix } }).state;
+    expect(step(mixed, { type: "retake" }).state).toMatchObject({ prop: "mix", mix });
+    expect(step(mixed, { type: "prop_chosen", props: { prop: "crown", mix: null } }).state).toMatchObject({ prop: "crown", mix: null });
+    expect(transition(reviewing(), { type: "prop_chosen", props: { prop: "mix", mix: [...mix, ["veil", "crown"]] } }, T0)).toMatchObject({ ok: false });
   });
 });
 

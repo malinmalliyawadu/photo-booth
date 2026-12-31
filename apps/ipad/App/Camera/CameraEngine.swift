@@ -57,5 +57,8 @@ nonisolated protocol CameraEngine: AnyObject, Sendable {
   var hub: FrameHub { get }
   func events() -> AsyncThrowingStream<CameraEvent, any Error>
   /// A full-size photo as a JPEG, the right way up when its EXIF is read, never mirrored.
-  func photo() async throws -> Data
+  /// `exposed` is called as soon as it is taken, before it is developed.
+  func photo(exposed: @escaping @Sendable () -> Void) async throws -> Data
+  /// Waits for the exposure to settle after the light changed, but never long.
+  func settle() async
 }

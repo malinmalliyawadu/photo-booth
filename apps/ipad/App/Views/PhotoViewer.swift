@@ -13,10 +13,10 @@ struct Inspected: Identifiable {
   }
 
   /// The photos as the print has them: cropped to their slot, in the look, the props and the mirror.
-  static func photos(_ session: Session, _ template: Template, look: Look, prop: String, mirrored: Bool) -> [Inspected] {
+  static func photos(_ session: Session, _ template: Template, look: Look, props: PropsWorn, mirrored: Bool) -> [Inspected] {
     session.shots.sorted { $0.shot < $1.shot }.compactMap { shot in
       guard let slot = template.slots.first(where: { $0.shot == shot.shot }) else { return nil }
-      let photo = CoveredPhoto(photo: .shot(shot), box: slot.extent, look: look, prop: prop, mirrored: mirrored)
+      let photo = CoveredPhoto(photo: .shot(shot), box: slot.extent, look: look, props: props, mirrored: mirrored)
       return Inspected(
         id: shot.shot, title: session.shotCount == 1 ? "Your photo" : "Photo \(shot.shot) of \(session.shotCount)", extent: slot.extent, picture: AnyView(photo))
     }

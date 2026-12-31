@@ -25,7 +25,7 @@ struct ReviewScreen: View {
   @State private var tab = Tab.look
   // Chosen here and not yet confirmed by the booth.
   @State private var chosenFilter: String?
-  @State private var chosenProp: String?
+  @State private var chosenProps: PropsWorn?
   @State private var chosenMirror: Bool?
 
   init(snapshot: Snapshot, session: Session, template: Template, reveal: Bool) {
@@ -37,7 +37,7 @@ struct ReviewScreen: View {
 
   private var filter: String { chosenFilter ?? session.filter }
   private var look: Look { Catalogue.shared.filter(filter)?.look ?? .unchanged }
-  private var prop: String { chosenProp ?? session.prop }
+  private var worn: PropsWorn { chosenProps ?? session.props }
   private var mirrored: Bool { chosenMirror ?? session.mirrored }
 
   private var filters: [Filter] { snapshot.booth.filters.compactMap(Catalogue.shared.filter) }
@@ -65,7 +65,7 @@ struct ReviewScreen: View {
     .onTapGesture { if revealing { endReveal() } }
     .onAppear { model.sounds.chime() }
     // Every look the guest can tap next, before they do.
-    .task(id: prop) { for filter in filters { Artwork.prepare([prop], in: filter.look) } }
+    .task(id: worn.all) { for filter in filters { Artwork.prepare(Array(worn.all), in: filter.look) } }
     .task(id: filter) { if asksProps { Artwork.prepare(snapshot.booth.props, in: look) } }
     .task {
       guard revealing else { return }
@@ -74,7 +74,7 @@ struct ReviewScreen: View {
     }
     .fullScreenCover(item: $viewing) { opened in
       PhotoViewer(
-        pages: Inspected.photos(session, template, look: look, prop: prop, mirrored: mirrored), current: opened.id, zoom: zoom, session: session,
+        pages: Inspected.photos(session, template, look: look, props: worn, mirrored: mirrored), current: opened.id, zoom: zoom, session: session,
         message: { "Printing as it is in \($0)s. Tap for more time." }
       ) { shot in
         // Opening the photo was the first tap; this is the second.
@@ -89,7 +89,7 @@ struct ReviewScreen: View {
       }
     }
     .onChange(of: session.filter) { if chosenFilter == session.filter { chosenFilter = nil } }
-    .onChange(of: session.prop) { if chosenProp == session.prop { chosenProp = nil } }
+    .onChange(of: session.props) { if chosenProps == session.props { chosenProps = nil } }
     .onChange(of: session.mirrored) { if chosenMirror == session.mirrored { chosenMirror = nil } }
   }
 
@@ -97,7 +97,7 @@ struct ReviewScreen: View {
 
   private var print: some View {
     Composite(
-      template: template, photos: Composite.photos(session), look: look, prop: prop, mirrored: mirrored, zoom: zoom,
+      template: template, photos: Composite.photos(session), look: look, props: worn, mirrored: mirrored, zoom: zoom,
       onSlot: revealing ? nil : { viewing = Viewing(id: $0) })
   }
 
@@ -193,17 +193,20 @@ struct ReviewScreen: View {
   }
 
   private var props: some View {
-    PropGrid(choices: propChoices(snapshot.booth.props), chosen: prop) { id in
-      chosenProp = id
-      Task { if !(await model.command(session, "prop", ["prop": id])), chosenProp == id { chosenProp = nil } }
-    } swatch: { option in
-      faceSwatch(option.id)
+    VStack(alignment: .leading, spacing: 8) {
+      PropGrid(choices: propChoices(snapshot.booth.props), shots: session.shotCount, worn: worn) { next in
+        chosenProps = next
+        Task { if !(await model.command(session, "prop", next)), chosenProps == next { chosenProps = nil } }
+      } swatch: { option in
+        faceSwatch(option.id)
+      }
+      if worn.isMix { Text(mixLine(shots: session.shotCount)).font(.callout).foregroundStyle(Color.ivorySoft).padding(.horizontal, 8).fixedSize(horizontal: false, vertical: true) }
     }
   }
 
   @ViewBuilder private func swatch(look: Look, mirrored: Bool) -> some View {
     if let first = session.shots.first {
-      CoveredPhoto(photo: .shot(first), box: Extent(width: 4.75, height: 3.5), look: look, prop: prop, mirrored: mirrored).environment(\.pictureSize, .swatch)
+      CoveredPhoto(photo: .shot(first), box: Extent(width: 4.75, height: 3.5), look: look, props: worn, mirrored: mirrored).environment(\.pictureSize, .swatch)
     } else {
       Color.velvetLifted
     }
@@ -212,7 +215,7 @@ struct ReviewScreen: View {
   /// A prop on the biggest face in the first photo, close up.
   @ViewBuilder private func faceSwatch(_ id: String) -> some View {
     if let shot = session.shots.first, let frame = shot.frame, let face = shot.faces?.max(by: { $0.box.width < $1.box.width }) {
-      FramedPhoto(shot: shot, frame: frame, crop: faceCrop(face, frame: frame, aspect: PropTile.aspect, zoom: PropTile.zoom), look: look, prop: id)
+      FramedPhoto(shot: shot, frame: frame, crop: faceCrop(face, frame: frame, aspect: PropTile.aspect, zoom: PropTile.zoom), look: look, props: PropsWorn(id))
     } else {
       PropSwatch(prop: id)
     }

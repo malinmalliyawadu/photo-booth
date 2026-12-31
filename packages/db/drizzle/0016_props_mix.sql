@@ -1,0 +1,2 @@
+ALTER TABLE "booth" ALTER COLUMN "props" SET DEFAULT '["crown","tiara","flowers","veil","halo","tophat","cowboy","partyhat","bunny","cat","hearts","shades","specs","mask","moustache","beard","lips","bowtie"]'::jsonb;--> statement-breakpoint
+ALTER TABLE "sessions" ADD COLUMN "mix" jsonb;
