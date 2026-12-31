@@ -38,7 +38,7 @@ nonisolated final class FrontCamera: NSObject, CameraEngine, @unchecked Sendable
 
   private func open(_ continuation: AsyncThrowingStream<CameraEvent, any Error>.Continuation) throws {
     close()
-    // The same "Front Camera" Safari uses, so both kiosks frame a group alike.
+    // The plain "Front Camera", which frames a group as the props and layouts were tried with.
     guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) ?? AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .front)
     else { throw CameraFailure("No front camera found") }
 

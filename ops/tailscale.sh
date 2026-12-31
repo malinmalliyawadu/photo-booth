@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Puts the booth on the tailnet over HTTPS. `tailscale serve` answers at
-# https://<machine>.<tailnet>.ts.net with a certificate Safari already
-# trusts and hands each request to the app on 127.0.0.1:3100, which
-# `pnpm start` runs. The iPad, signed in to the same tailnet, opens that
+# https://<machine>.<tailnet>.ts.net with a certificate the iPad
+# already trusts and hands each request to the app on 127.0.0.1:3100, which
+# `pnpm start` runs. The iPad app, signed in to the same tailnet, is given that
 # address: no certificate to install, and on the same Wi-Fi Tailscale
 # connects the two directly, so a guest's session stays on the local
 # network.
@@ -75,8 +75,8 @@ fi
 
 # The certificate is issued on the first request; ask for it now rather
 # than on the iPad's first visit.
-curl -s -o /dev/null --max-time 60 "https://$domain/" || true
+curl -s -o /dev/null --max-time 60 "https://$domain/api/snapshot" || true
 
 echo
 echo "The booth is at https://$domain"
-echo "Open it on the iPad, signed in to Tailscale, while pnpm start runs."
+echo "Give it to the iPad app, on an iPad signed in to Tailscale, while pnpm start runs."

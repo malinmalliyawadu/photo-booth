@@ -3,9 +3,10 @@
  * the photos, or a mix with a different one on each guest. Like the look, a prop is a choice on the session, never a
  * change to the files: each shot keeps the faces the kiosk found in it
  * (`faces.ts`), and wherever the photos are drawn the prop is drawn on
- * those faces from the same geometry. The kiosk does it in the browser,
- * live while the guests pose and on the review; the compositor does it
- * with sharp for the print. One placement, two renderers.
+ * those faces from the same geometry. The iPad app does it live while the
+ * guests pose and on the review, the admin page and the slideshow in the
+ * browser, the compositor with sharp for the print. One placement
+ * (BoothKit's is held to this one), three renderers.
  *
  * A prop is pinned to a point on the face (between the eyes, the nose,
  * the mouth), offset along the face's own axes, sized in face widths,
@@ -14,7 +15,7 @@
  * (`Face.head`), so a bald guest's crown is not made for a head of curls.
  */
 import type { Crop } from "./viewfinder";
-import { HEAD_SCALE, TYPICAL_HEAD, faceAxes, type Face } from "./faces";
+import { HEAD_SCALE, TYPICAL_HEAD, faceAxes, type Face, type Turn } from "./faces";
 import {
   BEARD,
   BOW_TIE,
@@ -71,13 +72,25 @@ export interface Fit {
   pin: { x: number; y: number };
 }
 
+/**
+ * Where a 3D model goes. The same as a drawing's fit, with how far behind
+ * the face the pin is, in face widths, since that is what a turned head
+ * swings sideways. The artwork is a square picture of the model from the
+ * side the camera sees (`viewOf`), its pin always at the same place in it.
+ */
+export interface ModelFit extends Fit {
+  depth: number;
+}
+
 export interface Prop {
   id: PropId;
   /** What the chip says. */
   name: string;
-  /** Null for "none". */
+  /** The drawing; null for "none". */
   art: Art | null;
   fit: Fit;
+  /** For a prop that is a 3D model (`scripts/prop-models`), which is worn in place of the drawing. */
+  model?: ModelFit;
 }
 
 const NOWHERE: Fit = { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 0, pin: { x: 0.5, y: 0.5 } };
@@ -85,24 +98,24 @@ const NOWHERE: Fit = { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 0,
 /** Every prop the booth knows, in the order the kiosk and admin show them. */
 export const PROPS: readonly Prop[] = [
   { id: "none", name: "No props", art: null, fit: NOWHERE },
-  { id: "crown", name: "Crown", art: CROWN, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.35 }, width: 1.1, pin: { x: 0.5, y: 0.94 } } },
-  { id: "tiara", name: "Tiara", art: TIARA, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.4 }, width: 0.95, pin: { x: 0.5, y: 0.9 } } },
-  { id: "flowers", name: "Flowers", art: FLOWERS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.4 }, width: 1.45, pin: { x: 0.5, y: 0.6 } } },
-  { id: "veil", name: "Veil", art: VEIL, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.52 }, width: 1.95, pin: { x: 0.5, y: 0.13 } } },
-  { id: "halo", name: "Halo", art: HALO, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.9 }, width: 0.9, pin: { x: 0.5, y: 0.5 } } },
-  { id: "tophat", name: "Top hat", art: TOP_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.37 }, width: 1.15, pin: { x: 0.5, y: 0.88 } } },
-  { id: "cowboy", name: "Cowboy", art: COWBOY_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.3 }, width: 1.75, pin: { x: 0.5, y: 0.88 } } },
-  { id: "partyhat", name: "Party hat", art: PARTY_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.38 }, width: 0.8, pin: { x: 0.5, y: 0.9 } } },
-  { id: "bunny", name: "Bunny ears", art: BUNNY_EARS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.6 }, width: 1.5, pin: { x: 0.5, y: 0.72 } } },
-  { id: "cat", name: "Cat ears", art: CAT_EARS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.5 }, width: 1.2, pin: { x: 0.5, y: 0.62 } } },
-  { id: "hearts", name: "Hearts", art: HEARTS, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0.02 }, width: 0.98, pin: { x: 0.5, y: 0.48 } } },
-  { id: "shades", name: "Shades", art: SHADES, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0.02 }, width: 1.0, pin: { x: 0.5, y: 0.44 } } },
-  { id: "specs", name: "Specs", art: SPECS, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 0.98, pin: { x: 0.5, y: 0.52 } } },
-  { id: "mask", name: "Mask", art: MASK, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 1.05, pin: { x: 0.5, y: 0.46 } } },
-  { id: "moustache", name: "Moustache", art: MOUSTACHE, fit: { by: "face", to: "mouth", offset: { x: 0, y: -0.1 }, width: 0.64, pin: { x: 0.5, y: 0.4 } } },
-  { id: "beard", name: "Beard", art: BEARD, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, width: 1.12, pin: { x: 0.5, y: 0.41 } } },
-  { id: "lips", name: "Lips", art: LIPS, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, width: 0.44, pin: { x: 0.5, y: 0.5 } } },
-  { id: "bowtie", name: "Bow tie", art: BOW_TIE, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0.5 }, width: 0.85, pin: { x: 0.5, y: 0.5 } } },
+  { id: "crown", name: "Crown", art: CROWN, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.35 }, width: 1.1, pin: { x: 0.5, y: 0.94 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.33 }, depth: 0.53, width: 1.7, pin: { x: 0.5, y: 0.5 } } },
+  { id: "tiara", name: "Tiara", art: TIARA, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.4 }, width: 0.95, pin: { x: 0.5, y: 0.9 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.4 }, depth: 0.53, width: 1.6, pin: { x: 0.5, y: 0.44 } } },
+  { id: "flowers", name: "Flowers", art: FLOWERS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.4 }, width: 1.45, pin: { x: 0.5, y: 0.6 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.42 }, depth: 0.53, width: 1.9, pin: { x: 0.5, y: 0.42 } } },
+  { id: "veil", name: "Veil", art: VEIL, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.52 }, width: 1.95, pin: { x: 0.5, y: 0.13 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.52 }, depth: 0.53, width: 3, pin: { x: 0.5, y: 0.26 } } },
+  { id: "halo", name: "Halo", art: HALO, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.9 }, width: 0.9, pin: { x: 0.5, y: 0.5 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.88 }, depth: 0.53, width: 1.5, pin: { x: 0.5, y: 0.5 } } },
+  { id: "tophat", name: "Top hat", art: TOP_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.37 }, width: 1.15, pin: { x: 0.5, y: 0.88 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.36 }, depth: 0.53, width: 2.05, pin: { x: 0.5, y: 0.56 } } },
+  { id: "cowboy", name: "Cowboy", art: COWBOY_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.3 }, width: 1.75, pin: { x: 0.5, y: 0.88 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.32 }, depth: 0.53, width: 2.2, pin: { x: 0.5, y: 0.46 } } },
+  { id: "partyhat", name: "Party hat", art: PARTY_HAT, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.38 }, width: 0.8, pin: { x: 0.5, y: 0.9 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.52 }, depth: 0.47, width: 2, pin: { x: 0.5, y: 0.68 } } },
+  { id: "bunny", name: "Bunny ears", art: BUNNY_EARS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.6 }, width: 1.5, pin: { x: 0.5, y: 0.72 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.6 }, depth: 0.41, width: 2.4, pin: { x: 0.5, y: 0.5 } } },
+  { id: "cat", name: "Cat ears", art: CAT_EARS, fit: { by: "head", to: "eyes", offset: { x: 0, y: -0.5 }, width: 1.2, pin: { x: 0.5, y: 0.62 } }, model: { by: "head", to: "eyes", offset: { x: 0, y: -0.5 }, depth: 0.41, width: 1.8, pin: { x: 0.5, y: 0.46 } } },
+  { id: "hearts", name: "Hearts", art: HEARTS, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0.02 }, width: 0.98, pin: { x: 0.5, y: 0.48 } }, model: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, depth: 0, width: 1.85, pin: { x: 0.5, y: 0.5 } } },
+  { id: "shades", name: "Shades", art: SHADES, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0.02 }, width: 1.0, pin: { x: 0.5, y: 0.44 } }, model: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, depth: 0, width: 1.85, pin: { x: 0.5, y: 0.5 } } },
+  { id: "specs", name: "Specs", art: SPECS, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 0.98, pin: { x: 0.5, y: 0.52 } }, model: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, depth: 0, width: 1.85, pin: { x: 0.5, y: 0.5 } } },
+  { id: "mask", name: "Mask", art: MASK, fit: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, width: 1.05, pin: { x: 0.5, y: 0.46 } }, model: { by: "face", to: "eyes", offset: { x: 0, y: 0 }, depth: 0, width: 1.6, pin: { x: 0.5, y: 0.5 } } },
+  { id: "moustache", name: "Moustache", art: MOUSTACHE, fit: { by: "face", to: "mouth", offset: { x: 0, y: -0.1 }, width: 0.64, pin: { x: 0.5, y: 0.4 } }, model: { by: "face", to: "mouth", offset: { x: 0, y: -0.1 }, depth: 0, width: 1.2, pin: { x: 0.5, y: 0.5 } } },
+  { id: "beard", name: "Beard", art: BEARD, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, width: 1.12, pin: { x: 0.5, y: 0.41 } }, model: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, depth: 0, width: 1.6, pin: { x: 0.5, y: 0.44 } } },
+  { id: "lips", name: "Lips", art: LIPS, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, width: 0.44, pin: { x: 0.5, y: 0.5 } }, model: { by: "face", to: "mouth", offset: { x: 0, y: 0 }, depth: 0, width: 1, pin: { x: 0.5, y: 0.5 } } },
+  { id: "bowtie", name: "Bow tie", art: BOW_TIE, fit: { by: "face", to: "mouth", offset: { x: 0, y: 0.5 }, width: 0.85, pin: { x: 0.5, y: 0.5 } }, model: { by: "face", to: "mouth", offset: { x: 0, y: 0.4 }, depth: 0.2, width: 1.4, pin: { x: 0.5, y: 0.5 } } },
 ];
 
 /** The ids in catalogue order, typed as a non-empty tuple for schema validators. */
@@ -132,21 +145,11 @@ export function offeredProps(stored: readonly unknown[]): PropId[] {
   return PROP_IDS.filter((id) => id !== DEFAULT_PROP && chosen.has(id));
 }
 
-/** Whether the kiosk asks: when there is a prop to wear. */
-export function needsPropChoice(offered: readonly PropId[]): boolean {
-  return offered.length > 0;
-}
-
-/** The kiosk's chips: no props first, then each on offer. */
-export function propChoices(offered: readonly PropId[]): PropId[] {
-  return [DEFAULT_PROP, ...offered.filter((id) => id !== DEFAULT_PROP)];
-}
-
 /**
  * What a session wears: one prop on everybody, or "mix", which gives
  * each guest their own, and another in every photo. "mix" is not in the
  * catalogue, because it is nothing to draw and nothing for the attendant
- * to switch on: it is there when two or more props are (`offersMix`).
+ * to switch on: the app offers it, and deals it, when two or more props are.
  */
 export type PropChoice = PropId | "mix";
 
@@ -178,37 +181,6 @@ export function propFor(worn: Wearing, face: Pick<Face, "seat">, index: number):
   return worn.length === 0 ? DEFAULT_PROP : worn[(face.seat ?? index) % worn.length]!;
 }
 
-export function offersMix(offered: readonly PropId[]): boolean {
-  return offered.length > 1;
-}
-
-/**
- * A deal for each of `shots` photos: the props on offer shuffled, and
- * for every photo after the first turned round the guests by a different
- * amount at random, so nobody wears the same one twice until the props
- * run out. Dealt again (`before`), the first guest's first always
- * changes, so a tap never seems to do nothing. `random` is 0 up to 1, as
- * Math.random gives.
- */
-export function dealProps(offered: readonly PropId[], shots: number, random: () => number, before: PropsWorn["mix"] = null): PropId[][] {
-  const deal = shuffled(offered.filter((id) => id !== DEFAULT_PROP), random);
-  const turns = shuffled(deal.map((_, i) => i), random);
-  const again = deal.length > 1 && before?.[0]?.[0] === deal[turns[0]!] ? 1 : 0;
-  return Array.from({ length: shots }, (_, shot) => {
-    const turn = turns[shot % turns.length]! + again;
-    return deal.map((_, seat) => deal[(seat + turn) % deal.length]!);
-  });
-}
-
-function shuffled<T>(items: readonly T[], random: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
 /**
  * Props from the wire: a prop alone, or "mix" with two or more different
  * ones dealt for each photo. Null for anything else. How many photos
@@ -235,13 +207,41 @@ export function propsOffered({ prop, mix }: PropsWorn, offered: readonly PropId[
   return prop === DEFAULT_PROP || offered.includes(prop);
 }
 
-export function sameProps(a: PropsWorn, b: PropsWorn): boolean {
-  return a.prop === b.prop && (a.mix ?? []).join() === (b.mix ?? []).join();
-}
-
 /** What the attendant's list calls it. */
 export function propsName(prop: PropChoice): string {
   return prop === "mix" ? "Mix of props" : propById(prop).name;
+}
+
+/** The turns the models are photographed at, in degrees: every `step` as far as `most` either way. */
+export const VIEWS = { yaw: { step: 6, most: 36 }, pitch: { step: 10, most: 20 } } as const;
+
+/** Every picture there is of a model, by name. */
+export const VIEW_NAMES: readonly string[] = angles(VIEWS.pitch).flatMap((pitch) => angles(VIEWS.yaw).map((yaw) => `${yaw}_${pitch}`));
+
+/** A model from the front with nothing round it, for a chip or a tile: no guest's view. */
+export const CHIP = "chip";
+
+/** The picture of a model for a head turned like this: the nearest, and past the last the last. */
+export function viewOf(turn: Turn | undefined): string {
+  return `${nearestAngle(turn?.yaw ?? 0, VIEWS.yaw)}_${nearestAngle(turn?.pitch ?? 0, VIEWS.pitch)}`;
+}
+
+interface Angles {
+  step: number;
+  most: number;
+}
+
+function angles({ step, most }: Angles): number[] {
+  return Array.from({ length: (2 * most) / step + 1 }, (_, i) => i * step - most);
+}
+
+/** Halves round up, as they do in Swift's `(x + 0.5).rounded(.down)`; never minus zero, which would be another name. */
+function nearestAngle(degrees: number, { step, most }: Angles): number {
+  return Math.floor(within(degrees, most) / step + 0.5) * step + 0;
+}
+
+function within(degrees: number, most: number): number {
+  return Math.min(most, Math.max(-most, degrees));
 }
 
 /**
@@ -250,6 +250,8 @@ export function propsName(prop: PropChoice): string {
  * middle (CSS `rotate` and sharp's `rotate` agree on the sense).
  */
 export interface PropPlacement {
+  /** Which picture of a model; null for a drawing, which has the one. */
+  view: string | null;
   x: number;
   y: number;
   width: number;
@@ -257,9 +259,10 @@ export interface PropPlacement {
   angle: number;
 }
 
-export function placeProp(face: Face, id: PropId, frame: { width: number; height: number }): PropPlacement | null {
-  const { art, fit } = propById(id);
+export function placeProp(face: Face, prop: PropId | Prop, frame: { width: number; height: number }): PropPlacement | null {
+  const { art, model, fit: drawn } = typeof prop === "string" ? propById(prop) : prop;
   if (!art) return null;
+  const fit = model ?? drawn;
   const axes = faceAxes(face, frame);
   const pin =
     fit.to === "eyes"
@@ -270,17 +273,35 @@ export function placeProp(face: Face, id: PropId, frame: { width: number; height
   // Along the face: u is its right (along the eye line), v its down.
   const along = (u: number, v: number) => ({ x: u * cos - v * sin, y: u * sin + v * cos });
   const head = (fit.by === "head" && face.head) || TYPICAL_HEAD;
-  const width = fit.width * axes.size * headScale(head.width / TYPICAL_HEAD.width);
-  const height = (width * art.height) / art.width;
-  const offset = along(fit.offset.x * axes.size, fit.offset.y * axes.size * headScale(head.top / TYPICAL_HEAD.top));
+  const wider = headScale(head.width / TYPICAL_HEAD.width);
+  const width = fit.width * axes.size * wider;
+  const height = model ? width : (width * art.height) / art.width;
+  const from = { x: fit.offset.x, y: fit.offset.y * headScale(head.top / TYPICAL_HEAD.top) };
+  const to = model ? swung(from, model.depth * wider, face.turn) : from;
+  const offset = along(to.x * axes.size, to.y * axes.size);
   const toMiddle = along((0.5 - fit.pin.x) * width, (0.5 - fit.pin.y) * height);
   return {
+    view: model ? viewOf(face.turn) : null,
     x: pin.x + offset.x + toMiddle.x,
     y: pin.y + offset.y + toMiddle.y,
     width,
     height,
     angle: (axes.angle * 180) / Math.PI,
   };
+}
+
+/**
+ * Where a point of the head is seen once the head is turned: `at` along
+ * the face as an offset is, `depth` behind it. The head turns about the
+ * eyes, whose place the photo gives, so the top of a head that looks down
+ * comes forward and the hat with it. No further than the pictures go.
+ */
+function swung(at: { x: number; y: number }, depth: number, turn: Turn | undefined): { x: number; y: number } {
+  if (!turn) return at;
+  const yaw = (within(turn.yaw, VIEWS.yaw.most) * Math.PI) / 180;
+  const pitch = (within(turn.pitch, VIEWS.pitch.most) * Math.PI) / 180;
+  const back = depth * Math.cos(pitch) + at.y * Math.sin(pitch);
+  return { x: at.x * Math.cos(yaw) - back * Math.sin(yaw), y: at.y * Math.cos(pitch) - depth * Math.sin(pitch) };
 }
 
 function headScale(ratio: number): number {
@@ -295,9 +316,15 @@ export function placementBounds(p: PropPlacement): { left: number; top: number; 
   return { left: p.x - halfW, top: p.y - halfH, right: p.x + halfW, bottom: p.y + halfH };
 }
 
-/** The artwork as a URL an `<img>` can show. */
-export function propImageUrl(id: PropId): string | null {
-  const { art } = propById(id);
+/** The file of a model's picture, under wherever they are kept: `packages/core/props`, and `/props` on the booth. */
+export function propViewFile(id: PropId, view: string): string {
+  return `${id}/${view}.webp`;
+}
+
+/** The artwork as a URL an `<img>` can show: for a model the picture placed (`PropPlacement.view`), or its chip. */
+export function propImageUrl(prop: PropId | Prop, view: string | null = null): string | null {
+  const { id, art, model } = typeof prop === "string" ? propById(prop) : prop;
+  if (model) return `/props/${propViewFile(id, view ?? CHIP)}`;
   return art ? `data:image/svg+xml,${encodeURIComponent(art.svg)}` : null;
 }
 

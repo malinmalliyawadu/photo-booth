@@ -25,6 +25,8 @@
     "templates:wedding": "tsx scripts/make-wedding-templates.ts",
     "icons": "tsx scripts/make-icons.ts",
     "props": "tsx scripts/make-prop-art.ts",
+    "looks": "tsx scripts/make-look-pictures.ts",
+    "props:3d": "tsx scripts/prop-models/render.ts",
     "ipad": "apps/ipad/generate.sh",
     "ipad:assets": "tsx scripts/make-ipad-assets.ts",
     "ipad:testflight": "apps/ipad/testflight.sh",
@@ -33,11 +35,11 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
-    "@types/qrcode": "^1.5.6",
+    "@types/three": "^0.188.0",
     "concurrently": "^9.2.1",
     "fontkit": "^3.1.1",
-    "qrcode": "^1.5.4",
     "sharp": "^0.35.3",
+    "three": "^0.188.0",
     "tsx": "^4.23.11",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"

@@ -1,125 +1,77 @@
-import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
-import QRCode from "qrcode";
-import sharp from "sharp";
-import type { Snapshot } from "@booth/db";
-import { photoAsCamera, resetBooth, snapshot, waitForWorker } from "./helpers";
+import { createServer, type Server } from "node:http";
+import { expect, test } from "@playwright/test";
+import { Kiosk, layoutWith, resetBooth, snapshot, waitForWorker } from "./helpers";
 
 /**
- * A guest holds the QR code from their invitation up to the iPad and the
- * photos are tagged with their name. The gallery is stood in for at the
- * kiosk's own route, so the code is really read off the camera, by the
- * real reader, and the booth needs no gallery for the test; it does need
- * GALLERY_GUEST_URL (playwright.config.ts gives it one).
+ * A guest holds up the QR code from their invitation: the iPad app reads
+ * it and the booth asks the gallery whose it is. The gallery here is a
+ * server of this file's own, at the GALLERY_GUEST_URL that
+ * playwright.config.ts gives the booth.
  */
-const CREW = path.join(import.meta.dirname, "fixtures/crew.jpg");
 const TOKEN = "abcdefghjkmnpqrstuvw";
-
 let host: string;
+let gallery: Server | null = null;
+let asked: { authorization?: string; body: string }[] = [];
+let reply: { status: number; body: unknown };
 
 test.beforeEach(async ({ request }) => {
   await waitForWorker(request);
   await resetBooth(request);
-  await request.patch("/api/admin/booth", { data: { cameraMode: "ipad" } });
   const { guests } = await snapshot(request);
-  test.skip(guests.kind !== "on", "this booth reads no codes: GALLERY_GUEST_URL is unset");
+  const local = guests.kind === "on" && /^(localhost|127\.0\.0\.1):\d+$/.test(guests.host);
+  test.skip(!local, "this booth does not ask a gallery this test can stand in for: see GALLERY_GUEST_URL in playwright.config.ts");
   if (guests.kind === "on") host = guests.host;
+  asked = [];
+  reply = { status: 200, body: { name: "The  Whitfields" } };
+  gallery = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", () => {
+      asked.push({ authorization: req.headers.authorization, body });
+      res.writeHead(reply.status, { "content-type": "application/json" }).end(JSON.stringify(reply.body));
+    });
+  });
+  await new Promise<void>((listening, failed) => gallery!.once("error", failed).listen(Number(host.split(":")[1]), listening));
+});
+
+test.afterEach(async () => {
+  await new Promise((closed) => (gallery ? gallery.close(closed) : closed(null)));
+  gallery = null;
 });
 
 test.afterAll(async ({ request }) => {
   await resetBooth(request);
 });
 
-/** The crew with somebody's phone held up: `text` as a QR code about 9% of the frame wide. */
-async function holdUp(page: Page, text: string): Promise<void> {
-  const crew = sharp(CREW);
-  const { width, height } = await crew.metadata();
-  const size = Math.round(width * 0.09);
-  const code = await sharp(await QRCode.toBuffer(text, { margin: 3, width: 600, errorCorrectionLevel: "L" }))
-    .resize(size)
-    .rotate(8, { background: "#ffffff" })
-    .toBuffer();
-  const file = test.info().outputPath("held-up.jpg");
-  await crew.composite([{ input: code, left: Math.round(width * 0.45), top: Math.round(height * 0.7) }]).jpeg({ quality: 85 }).toFile(file);
-  await photoAsCamera(page, file);
-}
+test("a guest's code puts their name on the photos, and never leaves the booth's server", async ({ request }) => {
+  const code = `http://${host}/i/${TOKEN}`;
+  const answer = await request.post("/api/kiosk/guest", { data: { code } });
+  expect(await answer.json()).toEqual({ status: "known", name: "The Whitfields" });
+  expect(asked).toEqual([{ authorization: expect.stringMatching(/^Bearer .+/), body: JSON.stringify({ code }) }]);
 
-async function getReady(page: Page, s: Snapshot): Promise<void> {
-  const layout = s.templates.find((t) => t.active && t.shotCount === 1)!;
-  await page.goto("/");
-  await page.getByTestId("attract").click();
-  await page.getByTestId(`layout-${layout.id}`).click();
-  await expect(page.getByTestId("ready")).toBeVisible();
-}
-
-test("a guest's code puts their name on the photos, and never leaves the booth's server", async ({ page, request }) => {
-  const link = `https://${host}/i/${TOKEN}`;
-  await holdUp(page, link);
-  const asked: unknown[] = [];
-  await page.route("**/api/kiosk/guest", async (route) => {
-    asked.push(route.request().postDataJSON());
-    await route.fulfill({ json: { status: "known", name: "The Whitfields" } });
-  });
-  await getReady(page, await snapshot(request));
-  const tag = page.getByTestId("guest-tag");
-  await expect(tag).toHaveAttribute("data-status", "known");
-  await expect(tag).toContainText("The Whitfields");
-
-  // Taken off, it stays off while the same code is still in the frame.
-  await page.getByTestId("guest-tag-clear").click();
-  await expect(tag).toHaveAttribute("data-status", "none");
-  await page.waitForTimeout(1500);
-  await expect(tag).toHaveAttribute("data-status", "none");
-  expect(asked).toEqual([{ code: link }]);
-
-  // Held up afresh, the session starts with it.
-  await getReady(page, await snapshot(request));
-  await expect(tag).toHaveAttribute("data-status", "known");
-  await page.getByTestId("start").click();
-  await expect(page.getByTestId("live")).toBeVisible();
+  await Kiosk.start(request, { templateId: (await layoutWith(request, 1)).id, guest: { code, name: "The Whitfields" } });
   const started = await snapshot(request);
   expect(started.session).toMatchObject({ guestName: "The Whitfields", tagged: true });
   // The snapshot is open to the whole Wi-Fi; the code is a credential.
   expect(JSON.stringify(started)).not.toContain(TOKEN);
 });
 
-test("a gallery that does not answer still lets the photos go with the code", async ({ page, request }) => {
-  await holdUp(page, `https://${host}/i/${TOKEN}`);
-  await page.route("**/api/kiosk/guest", (route) => route.fulfill({ json: { status: "unavailable" } }));
-  await getReady(page, await snapshot(request));
-  await expect(page.getByTestId("guest-tag")).toHaveAttribute("data-status", "unavailable");
-  await page.getByTestId("start").click();
-  await expect(page.getByTestId("live")).toBeVisible();
+test("nobody's code is unknown, and a gallery in trouble still lets the photos go with the code", async ({ request }) => {
+  const code = `http://${host}/i/${TOKEN}`;
+  const ask = async () => (await request.post("/api/kiosk/guest", { data: { code } })).json();
+  reply = { status: 404, body: {} };
+  expect(await ask()).toEqual({ status: "unknown" });
+  reply = { status: 500, body: {} };
+  expect(await ask()).toEqual({ status: "unavailable" });
+  await Kiosk.start(request, { templateId: (await layoutWith(request, 1)).id, guest: { code, name: null } });
   expect((await snapshot(request)).session).toMatchObject({ guestName: null, tagged: true });
 });
 
-test("a code from the site that is nobody's tags nothing", async ({ page, request }) => {
-  await holdUp(page, `https://${host}/i/dance/${TOKEN}`);
-  await page.route("**/api/kiosk/guest", (route) => route.fulfill({ json: { status: "unknown" } }));
-  await getReady(page, await snapshot(request));
-  await expect(page.getByTestId("guest-tag")).toHaveAttribute("data-status", "unknown");
-  await page.getByTestId("start").click();
-  await expect(page.getByTestId("live")).toBeVisible();
-  expect((await snapshot(request)).session).toMatchObject({ guestName: null, tagged: false });
-});
-
-test("any other code is neither remarked on nor asked about", async ({ page, request }) => {
-  await holdUp(page, "WIFI:S:marquee;T:WPA;P:hunter2;;");
-  let asked = 0;
-  await page.route("**/api/kiosk/guest", (route) => {
-    asked++;
-    return route.fulfill({ json: { status: "unknown" } });
-  });
-  const loaded = page.waitForResponse((r) => r.url().endsWith(".wasm") && r.url().includes("zxing"));
-  await getReady(page, await snapshot(request));
-  await loaded;
-  await page.waitForTimeout(2000);
-  await expect(page.getByTestId("guest-tag")).toHaveAttribute("data-status", "none");
-  expect(asked).toBe(0);
-
-  // Nor does the API take one, whoever sends it; the photos go untagged.
-  const layout = (await snapshot(request)).templates.find((t) => t.active && t.shotCount === 1)!;
-  const res = await request.post("/api/sessions", { data: { templateId: layout.id, guest: { code: "https://elsewhere.example/i/x", name: "Nobody" } } });
-  expect(res.status()).toBe(201);
+test("any other code is never asked about, nor taken", async ({ request }) => {
+  for (const code of ["WIFI:S:marquee;T:WPA;P:hunter2;;", "https://elsewhere.example/i/x"]) {
+    expect(await (await request.post("/api/kiosk/guest", { data: { code } })).json()).toEqual({ status: "unknown" });
+  }
+  expect(asked).toEqual([]);
+  // The photos go untagged, whoever sends it.
+  await Kiosk.start(request, { templateId: (await layoutWith(request, 1)).id, guest: { code: "https://elsewhere.example/i/x", name: "Nobody" } });
   expect((await snapshot(request)).session).toMatchObject({ guestName: null, tagged: false });
 });

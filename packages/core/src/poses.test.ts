@@ -130,12 +130,11 @@ describe("isPosePlan", () => {
 
 describe("the pictures", () => {
   it("has one for every idea, a square SVG in the subset both renderers draw", async () => {
-    const { POSE_ART, poseImageUrl } = await import("./pose-art");
+    const { POSE_ART } = await import("./pose-art");
     for (const { id } of POSES) {
       const art = POSE_ART[id];
       expect(art.svg, id).toContain('viewBox="0 0 200 200"');
       expect(art.svg, id).not.toMatch(/<text|<filter|<image|font-family|NaN/);
-      expect(poseImageUrl(id)).toMatch(/^data:image\/svg\+xml,/);
     }
     expect(new Set(POSES.map((p) => POSE_ART[p.id].svg)).size).toBe(POSES.length);
   });

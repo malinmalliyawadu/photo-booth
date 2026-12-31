@@ -1,4 +1,4 @@
-# The booth app (kiosk, admin, slideshow, the session API and /media)
+# The booth app (admin, slideshow, the session API and /media)
 # as an image. The build context is the repository root so the
 # workspace packages it imports as TypeScript source are in reach; see
 # docker-compose.coolify.yml for how it runs next to the worker.

@@ -7,9 +7,9 @@
  * and restarts the preview. The kiosk freezes the last preview frame at
  * zero on the countdown, and the gap reads as the flash.
  *
- * The iPad camera is not a `Camera`: in that mode the kiosk captures
- * through getUserMedia and uploads the frame (see `kiosk-capture.ts`),
- * and the worker's capture job only logs that it is waiting.
+ * The iPad camera is not a `Camera`: in that mode the app takes the
+ * photo and uploads it (`CapturePlanner` in BoothKit), and the worker's
+ * capture job only logs that it is waiting.
  */
 export type CameraMode = "fake" | "gphoto2" | "ipad";
 

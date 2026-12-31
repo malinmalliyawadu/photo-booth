@@ -1,8 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 import {
+  GLOW_RADIUS,
   NO_PROPS,
   coverCrop,
   cssFilter,
+  filterById,
   placeProp,
   propFor,
   propImageUrl,
@@ -16,9 +18,9 @@ import {
   type Wearing,
 } from "@booth/core";
 import type { ShotView, TemplateSummary } from "@booth/db";
+import type { CSSProperties, ReactNode } from "react";
 
-/** How a photo is flipped: the same transform the live preview uses, so the two agree. */
-export const MIRROR_TRANSFORM = "scaleX(-1)";
+const MIRROR_TRANSFORM = "scaleX(-1)";
 
 /**
  * A photo to draw: a URL alone (the sample photos), or a shot with its
@@ -35,7 +37,7 @@ const MAT = 0.025;
  * mat's padding is a share of the width on every side, so the matted
  * box is a little squarer than the print inside it.
  */
-export function printRatio(template: Pick<TemplateSummary, "width" | "height">, mat = false): number {
+function printRatio(template: Pick<TemplateSummary, "width" | "height">, mat = false): number {
   const ratio = template.width / template.height;
   const pad = mat ? MAT : 0;
   return (ratio * (1 + 2 * pad)) / (1 + 2 * pad * ratio);
@@ -45,7 +47,7 @@ export function printRatio(template: Pick<TemplateSummary, "width" | "height">, 
  * A layout with photos in its slots. Until a session is composed the
  * browser draws it: the photos sit under the knocked-out template
  * overlay at the slot rectangles, scaled by percentage so one component
- * serves a thumbnail and the review screen alike, with the session's
+ * serves a thumbnail and the TV alike, with the session's
  * props, filter and mirroring applied to the photos here, never to the
  * files. The compositor makes the print and web JPEGs from the same
  * geometry and the same look (`placePhotos`, `placeProp`, `applyLook`);
@@ -62,8 +64,6 @@ export function Composite({
   className = "",
   fit = false,
   mat = false,
-  onSlot,
-  selected = null,
 }: {
   template: Pick<TemplateSummary, "width" | "height" | "slots" | "screenUrl" | "name">;
   /** Shot number to photo. Missing shots render as an empty slot. */
@@ -86,13 +86,8 @@ export function Composite({
   fit?: boolean;
   /** Show it as a print: on an ivory mat with a deep shadow. */
   mat?: boolean;
-  /** Make each photo a button (the review's retake of one photo): called with its shot. */
-  onSlot?: (shot: number) => void;
-  /** The shot picked with `onSlot`: its slots ringed in gold, the others dimmed. */
-  selected?: number | null;
 }) {
   const { width, height } = template;
-  const look = cssFilter(filter);
   const pad = mat ? MAT : 0;
   const outer = printRatio(template, mat);
   const print = (
@@ -100,9 +95,8 @@ export function Composite({
       {composed ? (
         <img src={composed} alt={template.name} className="absolute inset-0 h-full w-full" draggable={false} data-testid="composed" />
       ) : (
-        <BrowserDrawn template={template} photos={photos} look={look} worn={worn} mirrored={mirrored} />
+        <BrowserDrawn template={template} photos={photos} filter={filter} worn={worn} mirrored={mirrored} />
       )}
-      {onSlot && <SlotButtons template={template} onSlot={onSlot} selected={selected} />}
     </div>
   );
   const box = (
@@ -121,60 +115,16 @@ export function Composite({
   return <div className="flex h-full w-full items-center justify-center [container-type:size]">{box}</div>;
 }
 
-/**
- * One button over each photo, above the overlay so a tap lands on it.
- * A shot drawn in several slots (the double strip) lights all of them,
- * since it is one photo.
- */
-function SlotButtons({
-  template,
-  onSlot,
-  selected,
-}: {
-  template: Pick<TemplateSummary, "width" | "height" | "slots">;
-  onSlot: (shot: number) => void;
-  selected: number | null;
-}) {
-  const { width, height, slots } = template;
-  return (
-    <>
-      {slots.map((slot, i) => {
-        const on = selected === slot.shot;
-        return (
-          <button
-            key={i}
-            type="button"
-            aria-label={`Photo ${slot.shot}`}
-            aria-pressed={on}
-            onClick={() => onSlot(slot.shot)}
-            data-testid={`slot-${i + 1}`}
-            data-shot={slot.shot}
-            className={`absolute transition-[background-color,box-shadow] duration-200 ${
-              on ? "shadow-[inset_0_0_0_4px_var(--color-gold),0_0_30px_-4px_var(--color-gold)]" : selected !== null ? "bg-velvet/50" : ""
-            }`}
-            style={{
-              left: `${(slot.x / width) * 100}%`,
-              top: `${(slot.y / height) * 100}%`,
-              width: `${(slot.width / width) * 100}%`,
-              height: `${(slot.height / height) * 100}%`,
-            }}
-          />
-        );
-      })}
-    </>
-  );
-}
-
 function BrowserDrawn({
   template,
   photos,
-  look,
+  filter,
   worn,
   mirrored,
 }: {
   template: Pick<TemplateSummary, "width" | "height" | "slots" | "screenUrl" | "name">;
   photos: Record<number, Photo | undefined>;
-  look: string;
+  filter: FilterId;
   worn: PropsWorn;
   mirrored: boolean;
 }) {
@@ -195,7 +145,7 @@ function BrowserDrawn({
             }}
           >
             {photo ? (
-              <CoveredPhoto photo={photo} box={slot} look={look} prop={wearing(worn, slot.shot)} mirrored={mirrored} />
+              <CoveredPhoto photo={photo} box={slot} filter={filter} prop={wearing(worn, slot.shot)} mirrored={mirrored} />
             ) : (
               <div className="flex h-full w-full items-center justify-center">
                 <span className="display text-[1.4em] text-ivory-faint">{slot.shot}</span>
@@ -230,29 +180,55 @@ export function sessionPhotos(shots: ShotView[]): Record<number, Photo> {
  * cover`, centred (`coverCrop`, which the compositor uses too), with the
  * props on its faces. A photo that does not know its frame's size is
  * left to the browser's own `object-fit: cover`, which is the same crop
- * without the props.
+ * without the props. The look's finish goes over it all, unmirrored, as
+ * `drawFinish` lays it on the print. Its parent is positioned.
  */
 export function CoveredPhoto({
   photo,
   box,
-  look,
-  prop,
-  mirrored,
+  filter,
+  prop = "none",
+  mirrored = false,
 }: {
   photo: Photo;
   /** The box's shape, in any unit. */
   box: Size;
-  look: string;
-  prop: Wearing;
-  mirrored: boolean;
+  filter: FilterId;
+  prop?: Wearing;
+  mirrored?: boolean;
 }) {
   const transform = mirrored ? MIRROR_TRANSFORM : undefined;
+  const { finish } = filterById(filter).look;
+  const look = cssFilter(filter);
+  const url = typeof photo === "string" ? photo : photo.url;
+  let draw: (filter: string) => ReactNode;
   if (typeof photo === "string" || !photo.width || !photo.height) {
-    const url = typeof photo === "string" ? photo : photo.url;
-    return <img src={url} alt="" className="h-full w-full object-cover" style={{ filter: look, transform }} draggable={false} data-photo={url} />;
+    draw = (filter) => <img src={url} alt="" className="h-full w-full object-cover" style={{ filter, transform }} draggable={false} />;
+  } else {
+    const frame = { width: photo.width, height: photo.height };
+    const crop = coverCrop(frame, box);
+    draw = (filter) => <FramedPhoto photo={{ ...photo, ...frame }} crop={crop} look={filter} prop={prop} mirrored={mirrored} />;
   }
-  const frame = { width: photo.width, height: photo.height };
-  return <FramedPhoto photo={{ ...photo, ...frame }} crop={coverCrop(frame, box)} look={look} prop={prop} mirrored={mirrored} />;
+  if (!finish) return draw(look);
+  const layer = (url: string, strength: number, style?: CSSProperties) => (
+    <img src={url} alt="" draggable={false} className="absolute inset-0 h-full w-full max-w-none" style={{ opacity: strength, ...style }} />
+  );
+  // A container, so the glow and the grain can be sized by the photo's longer side.
+  // Chromium's blur fades to nothing at the photo's edge where the print's does not,
+  // so there the glow is a few levels fainter along it until the session is composed.
+  return (
+    <div className="absolute inset-0 isolate overflow-hidden [container-type:size]">
+      {draw(look)}
+      {finish.glow && (
+        <div className="absolute inset-0 mix-blend-screen" style={{ opacity: finish.glow }}>
+          {draw(`${look === "none" ? "" : look} blur(${GLOW_RADIUS * 100}cqmax)`)}
+        </div>
+      )}
+      {finish.leak && layer("/looks/leak.png", finish.leak, { mixBlendMode: "screen" })}
+      {finish.vignette && layer("/looks/vignette.png", finish.vignette)}
+      {finish.grain && layer("/looks/grain.png", finish.grain, { objectFit: "cover" })}
+    </div>
+  );
 }
 
 /**
@@ -261,11 +237,9 @@ export function CoveredPhoto({
  * is laid out at the scale the crop needs and shifted so only the crop
  * shows, with the props on it at the frame's own coordinates, which is
  * where the compositor draws them. The look and the mirror apply to the
- * visible box, photo and props together, as they do on the print; the
- * box flips about its own middle, so a crop off the frame's centre (a
- * face's close-up) still shows the same face.
+ * visible box, photo and props together, as they do on the print.
  */
-export function FramedPhoto({
+function FramedPhoto({
   photo,
   crop,
   look,
@@ -279,7 +253,7 @@ export function FramedPhoto({
   mirrored: boolean;
 }) {
   return (
-    <div className="absolute inset-0" style={{ filter: look, transform: mirrored ? MIRROR_TRANSFORM : undefined }} data-photo={photo.url}>
+    <div className="absolute inset-0" style={{ filter: look, transform: mirrored ? MIRROR_TRANSFORM : undefined }}>
       <div
         className="absolute"
         style={{
@@ -305,41 +279,40 @@ function percent(fraction: number): string {
   return `${+(fraction * 100).toFixed(4)}%`;
 }
 
-const PROP_URLS = new Map<PropId, string | null>();
+/** A drawing's URL is the whole drawing, so it is made once. */
+const DRAWINGS = new Map<PropId, string | null>();
 
-function propUrl(id: PropId): string | null {
-  if (!PROP_URLS.has(id)) PROP_URLS.set(id, propImageUrl(id));
-  return PROP_URLS.get(id)!;
+function propUrl(id: PropId, view: string | null): string | null {
+  if (view) return propImageUrl(id, view);
+  if (!DRAWINGS.has(id)) DRAWINGS.set(id, propImageUrl(id));
+  return DRAWINGS.get(id)!;
 }
 
 /**
  * Each face’s prop (`propFor`), laid over a box that is the frame (its parent
  * has the frame's aspect ratio and is positioned): each at `placeProp`'s
  * middle, size and turn, as percentages of the frame, so it lands where
- * the compositor puts it at any size. `keys` keeps a face's prop the
- * same element as the live preview follows it.
+ * the compositor puts it at any size.
  */
-export function PropLayer({
+function PropLayer({
   faces,
   prop,
   frame,
-  keys,
 }: {
   faces: readonly Face[];
   prop: Wearing;
   frame: Size;
-  keys?: readonly (string | number)[];
 }) {
   return (
     <>
       {faces.map((face, i) => {
         const id = propFor(prop, face, i);
-        const url = propUrl(id);
         const p = placeProp(face, id, frame);
-        if (!url || !p) return null;
+        const url = p && propUrl(id, p.view);
+        if (!url) return null;
         return (
           <img
-            key={keys?.[i] ?? i}
+            key={i}
             src={url}
             alt=""
             draggable={false}

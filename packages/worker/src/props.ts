@@ -1,12 +1,16 @@
 /**
- * Face props on a frame, with sharp: each face's prop rasterised from
- * the same SVG the kiosk shows, at the size and turn `placeProp` gives,
+ * Face props on a frame, with sharp: each face's prop from the same SVG
+ * the kiosk shows, or the same picture of its 3D model (kept in
+ * `packages/core/props`), at the size and turn `placeProp` gives,
  * and laid over the camera's frame before the frame is cut into its
  * slots, so a prop near a slot's edge is cut off where the browser cuts
  * it off too.
  */
+import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
-import { placeProp, propById, propFor, type Face, type Size, type Wearing } from "@booth/core";
+import { placeProp, propById, propFor, propViewFile, type Face, type Size, type Wearing } from "@booth/core";
+
+const PICTURES = path.resolve(import.meta.dirname, "../../core/props");
 
 /** `frame` is raw sRGB, three channels; the result is the same frame with the props on it. */
 export async function drawProps(frame: Buffer, size: Size, faces: readonly Face[], worn: Wearing): Promise<Buffer> {
@@ -18,9 +22,12 @@ export async function drawProps(frame: Buffer, size: Size, faces: readonly Face[
     if (!art || !placed) continue;
     const width = Math.max(1, Math.round(placed.width));
     const height = Math.max(1, Math.round(placed.height));
-    // Rasterised at the size it is drawn, not scaled from a small one:
-    // librsvg's density is pixels per 72 of the viewBox's units.
-    const flat = sharp(Buffer.from(art.svg), { density: (72 * width) / art.width })
+    // A drawing is rasterised at the size it is drawn, not scaled from a small
+    // one: librsvg's density is pixels per 72 of the viewBox's units.
+    const picture = placed.view
+      ? sharp(path.join(PICTURES, propViewFile(id, placed.view)))
+      : sharp(Buffer.from(art.svg), { density: (72 * width) / art.width });
+    const flat = picture
       .resize(width, height, { fit: "fill" })
       .ensureAlpha()
       .raw();

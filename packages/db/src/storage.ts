@@ -47,7 +47,7 @@ export function resolveData(relative: string): string {
  * changes, so a file is never written twice: every call but `dir` names
  * a new file, and the row it is stored on is how it is found again. A
  * retake that reused `shot-1.jpg` would show the guest their first
- * photo, straight from Safari's cache.
+ * photo, straight from a cache.
  */
 export const sessionPaths = {
   dir: (id: string) => `sessions/${id}`,

@@ -1,7 +1,6 @@
 /**
  * The room every screen sits in: the grain and the lamp, and the two
- * frames the booth draws, an invitation's hairline and a viewfinder's
- * film corners. Pure decoration, hidden from assistive tech.
+ * frames the booth draws, an invitation's hairline and film corners. Pure decoration, hidden from assistive tech.
  */
 
 export function Grain() {
@@ -13,7 +12,7 @@ export function Spotlight() {
 }
 
 /** Four film-frame brackets at the corners of the nearest positioned parent. */
-export function Corners({ className = "" }: { className?: string }) {
+function Corners({ className = "" }: { className?: string }) {
   return (
     <div className={`pointer-events-none absolute ${className}`} aria-hidden>
       <span className="corner corner-tl" />
@@ -29,19 +28,6 @@ export function Frame({ inset = "inset-6" }: { inset?: string }) {
   return (
     <div className={`pointer-events-none absolute ${inset} rounded-sm ring-1 ring-gold/35`} aria-hidden>
       <Corners className="-inset-px" />
-    </div>
-  );
-}
-
-/** A gold rule with a small diamond at its centre: the breath between a title and its line. */
-export function Rule({ className = "" }: { className?: string }) {
-  return (
-    <div className={`flex items-center gap-3 ${className}`} aria-hidden>
-      <span className="hairline flex-1" />
-      <svg viewBox="0 0 10 10" className="h-2 w-2 text-gold" fill="currentColor">
-        <path d="M5 0 10 5 5 10 0 5Z" />
-      </svg>
-      <span className="hairline flex-1" />
     </div>
   );
 }

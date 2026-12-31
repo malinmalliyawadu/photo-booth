@@ -1,7 +1,7 @@
 import BoothKit
 import Foundation
 
-/// The booth's API, the same one the web kiosk uses.
+/// The booth's API.
 nonisolated struct BoothClient: Sendable {
   let base: URL
   private let session: URLSession

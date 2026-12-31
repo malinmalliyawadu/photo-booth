@@ -1,26 +1,26 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Face } from "./faces";
+import type { Face, Turn } from "./faces";
 import {
+  CHIP,
   DEFAULT_PROP,
   NO_PROPS,
   PROPS,
   PROP_IDS,
-  dealProps,
+  VIEW_NAMES,
   faceCrop,
   isPropId,
-  needsPropChoice,
   offeredProps,
-  offersMix,
   parseProps,
   placeProp,
   placementBounds,
   propById,
-  propChoices,
   propFor,
   propImageUrl,
   propsOffered,
-  sameProps,
+  viewOf,
   wearing,
+  type PropId,
 } from "./props";
 
 /** A level face, 200 px wide on a 1000 × 1000 frame, its eyes at (500, 300). */
@@ -78,52 +78,10 @@ describe("what the booth offers", () => {
     expect(offeredProps(["moustache", "crown", "crown", "fez", "none", 3])).toEqual(["crown", "moustache"]);
     expect(offeredProps([])).toEqual([]);
   });
-
-  it("asks only when there is a prop to wear, and always offers none first", () => {
-    expect(needsPropChoice([])).toBe(false);
-    expect(needsPropChoice(["crown"])).toBe(true);
-    expect(propChoices(["crown", "specs"])).toEqual(["none", "crown", "specs"]);
-  });
 });
 
 describe("a mix", () => {
   const offered = offeredProps(["crown", "shades", "veil", "beard"]);
-
-  it("is there when there are two props to mix", () => {
-    expect(offersMix(["crown"])).toBe(false);
-    expect(offersMix(["crown", "shades"])).toBe(true);
-  });
-
-  /** The same run of numbers every time. */
-  const seeded = (n: number) => () => (n = (n * 16807) % 2147483647) / 2147483647;
-
-  it("deals every prop on offer once in every photo", () => {
-    for (const seed of [1, 7, 42, 1234]) {
-      const mix = dealProps(offered, 4, seeded(seed));
-      expect(mix).toHaveLength(4);
-      for (const deal of mix) expect([...deal].sort()).toEqual([...offered].sort());
-    }
-    expect(dealProps(["none", "crown"], 1, () => 0)).toEqual([["crown"]]);
-  });
-
-  it("gives nobody the same prop twice until the props run out", () => {
-    for (const seed of [1, 7, 42, 1234]) {
-      const mix = dealProps(offered, 4, seeded(seed));
-      for (let seat = 0; seat < offered.length; seat++) expect(new Set(mix.map((deal) => deal[seat])).size).toBe(4);
-    }
-    const [first, second, third] = dealProps(["crown", "shades"], 3, seeded(5));
-    expect(second).toEqual([...first!].reverse());
-    expect(third).toEqual(first);
-  });
-
-  it("dealt again, always changes the first guest's first, and still repeats nothing", () => {
-    for (let seed = 1; seed < 40; seed++) {
-      const first = dealProps(offered, 4, seeded(seed));
-      const again = dealProps(offered, 4, seeded(seed), first);
-      expect(again[0]![0]).not.toBe(first[0]![0]);
-      expect(new Set(again.map((deal) => deal[0])).size).toBe(4);
-    }
-  });
 
   it("goes by the photo and the guest's seat, by their place in a photo without seats, and round again in a crowd", () => {
     const worn = parseProps("mix", [["shades", "crown"], ["crown", "shades"]])!;
@@ -151,10 +109,31 @@ describe("a mix", () => {
     expect(propsOffered(NO_PROPS, [])).toBe(true);
     expect(propsOffered({ prop: "halo", mix: null }, offered)).toBe(false);
   });
+});
 
-  it("is another choice when it is dealt again", () => {
-    expect(sameProps({ prop: "mix", mix: [["shades", "veil"]] }, { prop: "mix", mix: [["shades", "veil"]] })).toBe(true);
-    expect(sameProps({ prop: "mix", mix: [["shades", "veil"]] }, { prop: "mix", mix: [["veil", "shades"]] })).toBe(false);
+/** A prop as it is worn without its model. */
+const DRAWN = { ...propById("lips") };
+delete DRAWN.model;
+
+/** How far down the frame a level model's pin is. */
+function pinned(p: { y: number; height: number }, id: PropId): number {
+  return p.y - (0.5 - propById(id).model!.pin.y) * p.height;
+}
+
+describe("the pictures of the models", () => {
+  it("are the nearest to the head's turn, and past the last the last", () => {
+    expect(viewOf(undefined)).toBe("0_0");
+    expect(viewOf({ yaw: -2.9, pitch: -4.9 })).toBe("0_0");
+    expect(viewOf({ yaw: 16, pitch: -6 })).toBe("18_-10");
+    expect(viewOf({ yaw: -80, pitch: 45 })).toBe("-36_20");
+  });
+
+  it("are all there, for every turn and the chip", () => {
+    for (let yaw = -90; yaw <= 90; yaw++) for (let pitch = -45; pitch <= 45; pitch += 5) expect(VIEW_NAMES).toContain(viewOf({ yaw, pitch }));
+    for (const { id } of PROPS.filter((p) => p.model)) {
+      const files = readdirSync(new URL(`../props/${id}`, import.meta.url)).sort();
+      expect(files, id).toEqual([...VIEW_NAMES, CHIP].map((v) => `${v}.webp`).sort());
+    }
   });
 });
 
@@ -164,20 +143,27 @@ describe("placeProp", () => {
   });
 
   it("puts glasses on the eyes, sized in face widths", () => {
-    const fit = propById("specs").fit;
-    const art = propById("specs").art!;
+    const fit = propById("specs").model!;
     const p = placeProp(FACE, "specs", FRAME)!;
     expect(p.width).toBeCloseTo(fit.width * 200);
-    expect(p.height).toBeCloseTo((p.width * art.height) / art.width);
+    expect(p.height).toBeCloseTo(p.width);
     expect(p.angle).toBeCloseTo(0);
     // The pin sits on the eyes: the middle is (0.5 - pin) of the artwork away from it.
     expect(p.x).toBeCloseTo(500 + (0.5 - fit.pin.x) * p.width);
     expect(p.y).toBeCloseTo(300 + fit.offset.y * 200 + (0.5 - fit.pin.y) * p.height);
   });
 
+  it("puts a drawing at the drawing's own shape, with no view", () => {
+    const { fit, art } = DRAWN;
+    const p = placeProp(FACE, DRAWN, FRAME)!;
+    expect(p).toMatchObject({ view: null, x: 500, y: 400 });
+    expect(p.width).toBeCloseTo(fit.width * 200);
+    expect(p.height).toBeCloseTo((p.width * art!.height) / art!.width);
+  });
+
   it("puts a crown above the eyes and a moustache by the mouth", () => {
     const crown = placeProp(FACE, "crown", FRAME)!;
-    expect(crown.y + crown.height / 2).toBeLessThan(300);
+    expect(pinned(crown, "crown")).toBeLessThan(300);
     const moustache = placeProp(FACE, "moustache", FRAME)!;
     expect(moustache.y).toBeGreaterThan(360);
     expect(moustache.y).toBeLessThan(400);
@@ -193,15 +179,31 @@ describe("placeProp", () => {
 
   it("sizes what is worn on the head by the head, and nothing else", () => {
     const big: Face = { ...FACE, head: { width: 0.97 * 1.1, top: 0.66 * 1.2 } };
-    const { fit } = propById("crown");
     const usual = placeProp(FACE, "crown", FRAME)!;
     const crown = placeProp(big, "crown", FRAME)!;
     expect(crown.width).toBeCloseTo(usual.width * 1.1);
     // The pin rises with the top of the head; the artwork grows about it.
-    const pinned = (p: { y: number; height: number }) => p.y - (0.5 - fit.pin.y) * p.height;
-    expect(pinned(crown) - 300).toBeCloseTo((pinned(usual) - 300) * 1.2);
+    expect(pinned(crown, "crown") - 300).toBeCloseTo((pinned(usual, "crown") - 300) * 1.2);
     expect(placeProp(big, "shades", FRAME)).toEqual(placeProp(FACE, "shades", FRAME));
     expect(placeProp({ ...FACE, head: { width: 4, top: 0.1 } }, "crown", FRAME)!.width).toBeCloseTo(usual.width * 1.3);
+  });
+
+  it("swings a hat with a turned head, and leaves glasses on the eyes", () => {
+    const at = (turn: Turn, id: PropId) => placeProp({ ...FACE, turn }, id, FRAME)!;
+    const level = placeProp(FACE, "crown", FRAME)!;
+    // The nose goes to the frame's right, so the back of the head, and the hat's middle, goes left.
+    const { depth } = propById("crown").model!;
+    const right = at({ yaw: 30, pitch: 0 }, "crown");
+    expect(right.view).toBe("30_0");
+    expect(right.x - 500).toBeCloseTo(-depth * 200 * 0.5);
+    expect(right.y).toBeCloseTo(level.y);
+    // Looking down brings the hat's middle up the frame from behind.
+    expect(at({ yaw: 0, pitch: 20 }, "crown").y).toBeLessThan(level.y);
+    expect(at({ yaw: 0, pitch: -20 }, "crown").y).toBeGreaterThan(level.y);
+    // Past the last picture nothing moves on without it.
+    expect(at({ yaw: 80, pitch: 0 }, "crown")).toEqual(at({ yaw: 36, pitch: 0 }, "crown"));
+    expect(at({ yaw: 30, pitch: 10 }, "shades")).toMatchObject({ x: 500, y: 300 });
+    expect(placeProp({ ...FACE, turn: { yaw: 30, pitch: 10 } }, DRAWN, FRAME)).toEqual(placeProp(FACE, DRAWN, FRAME));
   });
 
   it("turns with the head, about the face rather than about the artwork", () => {
@@ -222,22 +224,24 @@ describe("placeProp", () => {
 
 describe("placementBounds", () => {
   it("is the placement itself when level", () => {
-    expect(placementBounds({ x: 100, y: 50, width: 40, height: 20, angle: 0 })).toEqual({ left: 80, top: 40, right: 120, bottom: 60 });
+    expect(placementBounds({ view: null, x: 100, y: 50, width: 40, height: 20, angle: 0 })).toEqual({ left: 80, top: 40, right: 120, bottom: 60 });
   });
 
   it("swaps width and height at a quarter turn", () => {
-    const b = placementBounds({ x: 100, y: 50, width: 40, height: 20, angle: 90 });
+    const b = placementBounds({ view: null, x: 100, y: 50, width: 40, height: 20, angle: 90 });
     expect(b.right - b.left).toBeCloseTo(20);
     expect(b.bottom - b.top).toBeCloseTo(40);
   });
 });
 
 describe("propImageUrl", () => {
-  it("is the artwork as a data URL", () => {
+  it("is a drawing as a data URL, and a model's picture where the booth serves it", () => {
     expect(propImageUrl("none")).toBeNull();
-    const url = propImageUrl("crown")!;
+    const url = propImageUrl(DRAWN)!;
     expect(url.startsWith("data:image/svg+xml,")).toBe(true);
-    expect(decodeURIComponent(url.slice("data:image/svg+xml,".length))).toBe(propById("crown").art!.svg);
+    expect(decodeURIComponent(url.slice("data:image/svg+xml,".length))).toBe(DRAWN.art!.svg);
+    expect(propImageUrl("crown")).toBe("/props/crown/chip.webp");
+    expect(propImageUrl("crown", "-6_10")).toBe("/props/crown/-6_10.webp");
   });
 });
 

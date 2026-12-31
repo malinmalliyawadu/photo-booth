@@ -9,7 +9,7 @@ const KEEPALIVE_MS = 15_000;
 /**
  * The state stream. Every screen opens one of these and redraws from
  * each snapshot; commands go the other way as plain POSTs. The first
- * message is the current state, so a Safari reload mid-session lands
+ * message is the current state, so an app restarted mid-session lands
  * back on the right screen.
  */
 export async function GET(request: Request) {

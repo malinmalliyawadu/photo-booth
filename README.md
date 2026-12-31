@@ -1,6 +1,7 @@
 # Photo booth
 
-Tap the iPad, pick a layout, take a pose idea, try on props, pose, pick a filter, print, scan. Runs on a
+Tap the iPad, pick a layout, take a pose idea, try on props, pose, pick a
+filter, print, scan. The guests use an iPad app; its controller runs on a
 mini PC or a Mac at the venue, or on Coolify; the photos go to the
 event's own site, where guests' phone photos land too.
 
@@ -17,10 +18,11 @@ pnpm dev                      # https://localhost:3100 + the worker
 ```
 
 Your browser will warn about the certificate until you trust
-`ops/certs/ca.crt`. The kiosk is `/`, the attendant's page is `/admin`
+`ops/certs/ca.crt`. The attendant's page is `/admin`
 (Live: status, supplies and pause; Sessions: reprint, send again,
 delete; Setup: event, camera, countdown, sounds, pose ideas, looks and layouts),
-the TV is `/slideshow`.
+the TV is `/slideshow`. The kiosk is the iPad app (below), on an iPad or
+in the simulator.
 
 ```bash
 pnpm test        # unit tests
@@ -31,7 +33,7 @@ pnpm e2e         # Playwright, against the running stack
 
 The controller (a Mac, or a mini PC) runs the booth, and the iPad
 reaches it through [Tailscale](https://tailscale.com), which gives it an
-HTTPS address with a certificate Safari already trusts. Once:
+HTTPS address with a certificate the iPad already trusts. Once:
 
 1. Install Tailscale on the controller and the iPad and sign both in to
    the same tailnet. In the admin console, under DNS, turn on **HTTPS
@@ -48,7 +50,7 @@ pnpm install && pnpm build
 pnpm start                    # the app and the worker
 ```
 
-The iPad opens the address `ops/tailscale.sh` printed. On the same
+The iPad app is given the address `ops/tailscale.sh` printed. On the same
 Wi-Fi, Tailscale connects the iPad to the controller directly, so the
 booth does not wait on the venue's internet; where the Wi-Fi keeps
 devices apart, Tailscale relays through the internet instead. Bring
@@ -57,9 +59,8 @@ and to renew the certificate.
 
 ### The iPad app
 
-`apps/ipad` is a native kiosk that takes the place of Safari on the
-iPad. It talks to the same controller, so nothing changes on that side,
-and `/admin` and `/slideshow` stay on the web. It needs an iPad on
+`apps/ipad` is the kiosk: the screens the guests use, and the camera. It
+talks to the controller, where `/admin` and `/slideshow` are web pages. It needs an iPad on
 iPadOS 26 and a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 (`brew install xcodegen`).
 
@@ -74,8 +75,8 @@ iPadOS 26 and a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/Xc
 4. On the night, turn on Guided Access (Settings, Accessibility) so the
    guests stay in the app.
 
-**One kiosk at a time.** With the camera on the iPad, every open kiosk
-takes the photos, so close the web kiosk while the app is running.
+**One kiosk at a time.** Every open app takes the photos, so run it on
+one iPad.
 
 Or hand it out through TestFlight: `pnpm ipad:testflight` archives and
 uploads a build, once App Store Connect has an app record for the bundle
@@ -118,22 +119,25 @@ sessions still show the artwork they were taken with.
 ## Filters
 
 On the review screen a guest picks a filter for their photos: colour,
-black & white, vintage, faded or pop. The photos on disk stay as the
+black & white, vintage, faded or pop, or one of the bigger looks: crisp,
+golden hour, film, noir, dreamy (a soft glow) or disposable (a light leak,
+dark corners and grain). The photos on disk stay as the
 camera took them; the look is applied where they are drawn and baked
 into the print and the gallery photo. Choose which filters to offer on
-`/admin`; with only one, nothing is asked.
+`/admin`; with only one, nothing is asked. A booth from before a filter
+was added keeps its own list: turn the new ones on there.
 
 ## Props
 
-With the iPad camera, guests try on props after picking a layout: a
-crown, a tiara, flowers, a halo, a top hat, a party hat, bunny ears,
-heart glasses, gold specs, a masquerade mask, a moustache or a bow tie,
-worn by every face in the viewfinder, live. They pose in them and can
-change them on the review screen; the print and the gallery photo have
-them drawn in the same places. The photos on disk stay as the camera
+Guests try on props after picking a layout: crowns, hats, ears, glasses,
+a mask, a moustache and more, eighteen in all, or a mix with a different
+one on everybody. Every face in the viewfinder wears them, live, and they
+are 3D: they turn as the guests turn their heads. The guests pose in them
+and can change them on the review screen; the print and the gallery photo
+have them drawn in the same places. The photos on disk stay as the camera
 took them. Choose which props to offer under Setup on `/admin`; with
-none on, the step is skipped. The face detector (MediaPipe) runs on the
-iPad from files the booth serves, so it needs no internet.
+none on, the step is skipped. It all runs on the iPad, so it needs no
+internet.
 
 ## Pose ideas
 
@@ -211,20 +215,14 @@ The paper goes back and forth out of the back of the printer four
 times per card (yellow, magenta, cyan, the overcoat), so leave a
 postcard's length clear behind it. A card takes about a minute.
 
-## Using the iPad's own camera
+## The iPad's camera
 
-The kiosk takes the photos with the iPad's front camera; no DSLR
-needed. That is the default, and `/admin` can switch to the fake camera
-(sample photos) for testing without one. Once per iPad:
-
-1. Open the booth at its Tailscale address (see **Run it at the
-   venue**), or the Coolify deployment's. Safari only gives a page the
-   camera over HTTPS, and both have a certificate it already trusts.
-2. Open the kiosk in Safari, then aA › Website Settings › Camera ›
-   **Allow**, so Safari never asks mid-countdown.
-3. Turn the brightness up and Auto-Lock off; the white screen is the flash.
-4. Stand the iPad in landscape and start Guided Access.
+The app takes the photos with the iPad's front camera; no DSLR needed.
+That is the default, and `/admin` can switch to the fake camera (sample
+photos) for testing without one. Allow the camera the first time the app
+asks, turn Auto-Lock off, and stand the iPad where the guests can step
+back from it: the white screen is the flash.
 
 The camera card on `/admin` shows what the iPad reports: the camera and
 its resolution, a warning if it is interrupted or too small for a sharp
-print, and "Not heard from the iPad" if the kiosk is closed.
+print, and "Not heard from the iPad" if the app is closed.

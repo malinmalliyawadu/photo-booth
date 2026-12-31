@@ -3,8 +3,7 @@ import { ADMIN_COOKIE, isValidToken } from "@/lib/admin-auth";
 
 /**
  * Gate for the attendant's pages. Everything else on the booth is for
- * guests and needs no sign-in; the kiosk itself is locked by Guided
- * Access on the iPad, not by the app.
+ * guests (the iPad app's API, the slideshow) and needs no sign-in.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -14,7 +14,7 @@ const DWELL_MS = 8000;
  * The TV. Loops the latest prints, newest first, and cuts to a fresh one
  * the moment it lands. Each print sits on its mat under a slow zoom,
  * over a soft wash of its own colours, the way a projector lights the
- * wall around a slide. Nothing to tap, so it is not a kiosk surface.
+ * wall around a slide. Nothing to tap.
  */
 export function Slideshow({ initial }: { initial: Snapshot }) {
   const { snapshot } = useSnapshot(initial);

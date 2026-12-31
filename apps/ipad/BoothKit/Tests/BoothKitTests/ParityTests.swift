@@ -12,7 +12,7 @@ private struct Parity: Decodable {
   struct CloseUp: Decodable { let frame: Extent, face: Face, aspect: Double, crop: Crop }
   struct LookCase: Decodable {
     struct Pixel: Decodable { let before, after: [Double] }
-    let id: String, steps: Int, pixels: [Pixel]
+    let id: String, pixels: [Pixel]
   }
   struct Tracking: Decodable {
     struct Tracked: Decodable { let id, seat: Int, face: Face, seenAt: Double }
@@ -62,6 +62,7 @@ struct ParityTests {
         #expect(c.placed == nil && placed == nil)
         continue
       }
+      #expect(placed.view == want.view, "\(c.prop)")
       #expect(close(placed.x, want.x) && close(placed.y, want.y) && close(placed.width, want.width) && close(placed.height, want.height) && close(placed.angle, want.angle), "\(c.prop)")
     }
   }
@@ -69,12 +70,17 @@ struct ParityTests {
   @Test func `applies every look as the print has it`() throws {
     for look in core.looks {
       let steps = try #require(Catalogue.shared.filter(look.id)).look.steps
-      #expect(steps.count == look.steps)
       for pixel in look.pixels {
         var rgb = pixel.before.map { $0 / 255 }
         for step in steps {
-          let m = step.matrix
-          rgb = (0..<3).map { r in min(1, max(0, m[r * 3] * rgb[0] + m[r * 3 + 1] * rgb[1] + m[r * 3 + 2] * rgb[2] + step.add)) }
+          rgb = (0..<3).map { r in
+            let value =
+              switch step {
+              case .matrix(let m, let add): m[r * 3] * rgb[0] + m[r * 3 + 1] * rgb[1] + m[r * 3 + 2] * rgb[2] + add
+              case .curve(let channels): channels[r].reversed().reduce(0) { $0 * rgb[r] + $1 }
+              }
+            return min(1, max(0, value))
+          }
         }
         #expect(zip(rgb, pixel.after).allSatisfy { abs($0 * 255 - $1) <= 1 }, "\(look.id) of \(pixel.before)")
       }
@@ -90,6 +96,7 @@ struct ParityTests {
       for (got, want) in zip(tracker.faces, step.tracked) {
         #expect(close(got.face.box, want.face.box) && close(got.face.eyes[0].x, want.face.eyes[0].x) && close(got.face.mouth.y, want.face.mouth.y) && got.seenAt == want.seenAt)
         #expect(close(got.face.head, want.face.head))
+        #expect(got.face.turn == want.face.turn)
       }
     }
   }
@@ -117,7 +124,7 @@ struct ParityTests {
     }
   }
 
-  @Test func `warns, reads codes and links as the web kiosk does`() {
+  @Test func `warns, reads codes and links as core does`() {
     for c in core.timeouts { #expect(timeoutWarning(phase: c.phase, timeoutAt: c.timeoutAt, now: c.now) == c.left) }
     for c in core.codes { #expect(guestCode(c.text, host: c.host) == c.code, "\(c.text)") }
     for c in core.links { #expect(sessionLink(template: c.template, id: c.id) == c.link) }

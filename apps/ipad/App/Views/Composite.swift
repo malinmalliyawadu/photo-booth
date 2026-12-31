@@ -168,7 +168,9 @@ struct CoveredPhoto: View {
   var props = PropsWorn.none
   var mirrored = false
 
-  var body: some View {
+  var body: some View { drawn.finished(look) }
+
+  @ViewBuilder private var drawn: some View {
     if case .shot(let shot) = photo, let frame = shot.frame {
       FramedPhoto(shot: shot, frame: frame, crop: coverCrop(frame: frame, slot: box), look: look, props: props, mirrored: mirrored)
     } else {
@@ -230,7 +232,7 @@ struct PropLayer: View {
         let scale = space.size.width / frame.width
         ForEach(Array(faces.enumerated()), id: \.element.id) { index, seen in
           let id = props.wears(seen.face.seat, index: index, shot: shot)
-          if let worn = Catalogue.shared.prop(id), let art = Artwork.prop(id, look: look), let at = placeProp(worn, on: seen.face, frame: frame) {
+          if let worn = Catalogue.shared.prop(id), let at = placeProp(worn, on: seen.face, frame: frame), let art = Artwork.prop(id, view: at.view, look: look) {
             Image(uiImage: art)
               .resizable()
               .frame(width: at.width * scale, height: at.height * scale)

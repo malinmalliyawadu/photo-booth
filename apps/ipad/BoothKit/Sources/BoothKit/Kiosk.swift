@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which screen shows. It is a function of the snapshot and of where a
-/// guest has gone from the attract loop, as on the web kiosk; there is no
+/// guest has gone from the attract loop; there is no
 /// "idle" or "pick a layout" in the booth's own state.
 public enum KioskScreen: Equatable, Sendable {
   case paused

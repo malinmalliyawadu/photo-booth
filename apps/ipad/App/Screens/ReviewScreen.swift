@@ -65,8 +65,12 @@ struct ReviewScreen: View {
     .onTapGesture { if revealing { endReveal() } }
     .onAppear { model.sounds.chime() }
     // Every look the guest can tap next, before they do.
-    .task(id: worn.all) { for filter in filters { Artwork.prepare(Array(worn.all), in: filter.look) } }
-    .task(id: filter) { if asksProps { Artwork.prepare(snapshot.booth.props, in: look) } }
+    .task(id: worn) { for look in [look] + filters.map(\.look) { Artwork.prepare(worn, on: session.shots, in: look) } }
+    .task(id: filter) {
+      guard asksProps else { return }
+      Artwork.prepare(snapshot.booth.props, in: look)
+      for prop in snapshot.booth.props { Artwork.prepare(PropsWorn(prop), on: Array(session.shots.prefix(1)), in: look) }
+    }
     .task {
       guard revealing else { return }
       try? await Task.sleep(for: .seconds(2))
@@ -178,17 +182,24 @@ struct ReviewScreen: View {
   }
 
   private var looks: some View {
+    // More than a row or a column holds go in a grid.
+    let many = filters.count > 5
     let layout = screen.isPortrait ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
-    return layout {
-      ForEach(filters) { option in
-        Choice(title: option.name, on: filter == option.id, stacked: screen.isPortrait) {
-          chosenFilter = option.id
-          Task { if !(await model.command(session, "filter", ["filter": option.id])), chosenFilter == option.id { chosenFilter = nil } }
-        } swatch: {
-          swatch(look: option.look, mirrored: false)
-        }
-        .accessibilityIdentifier("filter-\(option.id)")
+    let grid = Array(repeating: GridItem(.flexible(), spacing: 4), count: screen.isPortrait ? 6 : 4)
+    return Group {
+      if many { LazyVGrid(columns: grid, spacing: 4) { lookChoices(stacked: true) } } else { layout { lookChoices(stacked: screen.isPortrait) } }
+    }
+  }
+
+  private func lookChoices(stacked: Bool) -> some View {
+    ForEach(filters) { option in
+      Choice(title: option.name, on: filter == option.id, stacked: stacked) {
+        chosenFilter = option.id
+        Task { if !(await model.command(session, "filter", ["filter": option.id])), chosenFilter == option.id { chosenFilter = nil } }
+      } swatch: {
+        swatch(look: option.look, mirrored: false)
       }
+      .accessibilityIdentifier("filter-\(option.id)")
     }
   }
 

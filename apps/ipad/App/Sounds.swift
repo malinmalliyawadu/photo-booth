@@ -1,7 +1,6 @@
 import AVFoundation
 
-/// The booth's three sounds, synthesised to the web kiosk's own formulas
-/// (`kiosk/sounds.ts`): a tick for each second of the countdown, a shutter,
+/// The booth's three sounds, synthesised rather than recorded: a tick for each second of the countdown, a shutter,
 /// and a two-note chime when the photos are in and when the print is out.
 ///
 /// Made and played on a queue of their own: starting the audio takes several

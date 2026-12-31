@@ -21,6 +21,7 @@ struct CameraPreview: View {
     let crop = viewfinderCrop(frame: frame, slots: slots, shot: shot)
     let follows = ipad && camera.isLive && (props != .none || onPeople != nil)
     ZStack {
+      ZStack {
         if ipad {
           LivePicture(hub: camera.hub, crop: crop, look: look)
           if props != .none {
@@ -29,9 +30,12 @@ struct CameraPreview: View {
         } else {
           OtherCamera()
         }
-        Corners().padding(24)
       }
-      .aspectRatio(crop.width * frame.width / (crop.height * frame.height), contentMode: .fit)
+      // The glow is left to the photo: here it would be a second camera, blurred at every frame.
+      .finished(look.withoutGlow)
+      Corners().padding(24)
+    }
+    .aspectRatio(crop.width * frame.width / (crop.height * frame.height), contentMode: .fit)
     .accessibilityElement()
     .accessibilityLabel("The camera’s view of you")
     .accessibilityIdentifier("viewfinder")

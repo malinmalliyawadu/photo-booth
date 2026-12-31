@@ -168,7 +168,7 @@ struct Choice<Swatch: View>: View {
         } else {
           swatch.frame(width: ChoiceSwatch.size.width, height: ChoiceSwatch.size.height).clipShape(.rect(cornerRadius: 12))
         }
-        Text(title).font(stacked ? .callout.weight(.semibold) : .title3.weight(.semibold)).lineLimit(1)
+        Text(title).font(stacked ? .callout.weight(.semibold) : .title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
         if !stacked {
           Spacer(minLength: 0)
           Image(systemName: "checkmark").font(.title3.weight(.bold)).foregroundStyle(Color.gold).opacity(on ? 1 : 0).padding(.trailing, 8)

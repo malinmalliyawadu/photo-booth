@@ -1,7 +1,7 @@
 /**
  * What the iPad app takes from `packages/core`, as data: the looks, the
  * props and where they sit on a face, the pose ideas and the timings, so
- * the native kiosk and the web one read one catalogue. The parity cases
+ * the app and the controller read one catalogue. The parity cases
  * are core's own answers for the arithmetic the app has to repeat in
  * Swift; BoothKit's tests hold it to them.
  *
@@ -12,6 +12,7 @@ import {
   FACES_HEADER,
   FACE_GRACE_MS,
   FILTERS,
+  GLOW_RADIUS,
   GUEST_COPY_RESERVE,
   GUEST_COPY_WINDOW_MS,
   HEAD_SCALE,
@@ -22,7 +23,9 @@ import {
   PROPS,
   PROP_IDS,
   TIMEOUT_WARNING_MS,
+  TURN_SLACK,
   TYPICAL_HEAD,
+  VIEWS,
   copiesPaused,
   copyRefusal,
   coverCrop,
@@ -50,8 +53,24 @@ import {
 
 export function catalogue() {
   return {
-    filters: FILTERS.map(({ id, name, look }) => ({ id, name, look })),
-    props: PROPS.map(({ id, name, art, fit }) => ({ id, name, fit, art: art && { width: art.width, height: art.height } })),
+    filters: FILTERS.map(({ id, name, look }) => ({
+      id,
+      name,
+      look: {
+        steps: lookSteps(look).map((step) =>
+          step.kind === "curve"
+            ? { curve: step.channels }
+            : step.kind === "matrix"
+              ? { matrix: step.m, add: 0 }
+              : { matrix: [step.slope, 0, 0, 0, step.slope, 0, 0, 0, step.slope], add: step.intercept },
+        ),
+        finish: look.finish,
+      },
+    })),
+    glowRadius: GLOW_RADIUS,
+    // A model's pictures are square.
+    props: PROPS.map(({ id, name, art, fit, model }) => ({ id, name, fit: model ?? fit, art: model ? { width: 1, height: 1 } : art && { width: art.width, height: art.height } })),
+    views: VIEWS,
     poses: POSES,
     timings: {
       kioskIdleMs: KIOSK_IDLE_MS,
@@ -62,6 +81,7 @@ export function catalogue() {
     copyReserve: GUEST_COPY_RESERVE,
     maxFaces: MAX_FACES,
     head: { typical: TYPICAL_HEAD, scale: HEAD_SCALE, settle: HEAD_SETTLE },
+    turnSlack: TURN_SLACK,
     facesHeader: FACES_HEADER,
   };
 }
@@ -84,6 +104,10 @@ const TILTED: Face = {
 const HAIRY: Face = { ...LEVEL, head: { width: 1.08, top: 0.7 } };
 const BALD: Face = { ...TILTED, head: { width: 0.76, top: 0.53 } };
 const HUGE: Face = { ...LEVEL, head: { width: 1.9, top: 1.3 } };
+/** Turned heads: part way, further than there are pictures, and halfway between two of them. */
+const TURNED: Face = { ...HAIRY, turn: { yaw: 17, pitch: -8 } };
+const PROFILE: Face = { ...TILTED, turn: { yaw: -70, pitch: 34 } };
+const BETWEEN: Face = { ...LEVEL, turn: { yaw: -3, pitch: 5 } };
 const FRAMES = [
   { width: 4032, height: 3024 },
   { width: 1200, height: 1600 },
@@ -107,6 +131,9 @@ export function parity() {
     { at: 100, detected: [moved(LEVEL, 0.03, 0.01)] },
     { at: 440, detected: [moved(HAIRY, 0.03, 0.01)] },
     { at: 450, detected: [moved(LEVEL, 0.03, 0.01)] },
+    { at: 455, detected: [{ ...moved(LEVEL, 0.03, 0.01), turn: { yaw: 10, pitch: 4 } }] },
+    { at: 456, detected: [{ ...moved(LEVEL, 0.03, 0.01), turn: { yaw: 11.5, pitch: -3 } }] },
+    { at: 457, detected: [moved(LEVEL, 0.03, 0.01)] },
     { at: 460, detected: [] },
     { at: 900, detected: [LEVEL] },
   ];
@@ -147,7 +174,7 @@ export function parity() {
     coverCrop: FRAMES.flatMap((frame) => slots.map((slot) => ({ frame, slot, crop: coverCrop(frame, slot) }))),
     viewfinder: FRAMES.flatMap((frame) => [1, 2, 3].map((shot) => ({ frame, slots, shot, crop: viewfinderCrop(frame, slots, shot) }))),
     placement: FRAMES.flatMap((frame) =>
-      [LEVEL, TILTED, HAIRY, BALD, HUGE].flatMap((face) => PROP_IDS.map((prop) => ({ frame, face, prop, placed: placeProp(face, prop, frame) }))),
+      [LEVEL, TILTED, HAIRY, BALD, HUGE, TURNED, PROFILE, BETWEEN].flatMap((face) => PROP_IDS.map((prop) => ({ frame, face, prop, placed: placeProp(face, prop, frame) }))),
     ),
     seating: [
       { followed: tracking[2]!.tracked, faces: [TILTED, moved(LEVEL, 0.02, 0), moved(LEVEL, 0.3, 0)] },
@@ -163,9 +190,8 @@ export function parity() {
       ),
     ),
     faceCrop: FRAMES.flatMap((frame) => [LEVEL, TILTED].map((face) => ({ frame, face, aspect: 4 / 3, crop: faceCrop(face, frame, 4 / 3) }))),
-    looks: FILTERS.map(({ id, look }) => ({
+    looks: FILTERS.map(({ id }) => ({
       id,
-      steps: lookSteps(look).length,
       pixels: pixels.map((before) => {
         const after = Uint8Array.from(before);
         applyLook(after, 3, id);
